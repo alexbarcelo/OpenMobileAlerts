@@ -1,0 +1,379 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 3,
+    "identityHash": "13fcffbe0f350104b0ffdd7c024beeaf",
+    "entities": [
+      {
+        "tableName": "profiles",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` TEXT NOT NULL, `name` TEXT NOT NULL, `alertmanagerInternalUrl` TEXT NOT NULL, `alertmanagerExternalUrl` TEXT NOT NULL, `alertmanagerAuth` TEXT NOT NULL, `alertmanagerUsername` TEXT NOT NULL, `alertmanagerPassword` TEXT NOT NULL, `alertmanagerToken` TEXT NOT NULL, `bridgeInternalUrl` TEXT NOT NULL, `bridgeExternalUrl` TEXT NOT NULL, `bridgeApiToken` TEXT NOT NULL, `connectionMode` TEXT NOT NULL, `heartbeatGrace` INTEGER NOT NULL, `deviceId` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, PRIMARY KEY(`id`))",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alertmanagerInternalUrl",
+            "columnName": "alertmanagerInternalUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alertmanagerExternalUrl",
+            "columnName": "alertmanagerExternalUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alertmanagerAuth",
+            "columnName": "alertmanagerAuth",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alertmanagerUsername",
+            "columnName": "alertmanagerUsername",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alertmanagerPassword",
+            "columnName": "alertmanagerPassword",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "alertmanagerToken",
+            "columnName": "alertmanagerToken",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bridgeInternalUrl",
+            "columnName": "bridgeInternalUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bridgeExternalUrl",
+            "columnName": "bridgeExternalUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "bridgeApiToken",
+            "columnName": "bridgeApiToken",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "connectionMode",
+            "columnName": "connectionMode",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "heartbeatGrace",
+            "columnName": "heartbeatGrace",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "deviceId",
+            "columnName": "deviceId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "id"
+          ]
+        }
+      },
+      {
+        "tableName": "profile_state",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `vapidPublicKey` TEXT, `pushState` TEXT NOT NULL, `pushError` TEXT, `pushEndpoint` TEXT, `pushP256dh` TEXT, `pushAuth` TEXT, `bridgeRegisteredEndpoint` TEXT, `bridgeRegisteredAt` INTEGER, `bridgeLeaseExpiresAt` INTEGER, `bridgeError` TEXT, `heartbeatState` TEXT NOT NULL, `lastHeartbeatAt` INTEGER, `lastHeartbeatSent` INTEGER, `heartbeatIntervalSeconds` INTEGER, `lastSyncAt` INTEGER, `lastSyncError` TEXT, `lastTestAt` INTEGER, `heartbeatFingerprints` TEXT NOT NULL DEFAULT '', `watchdogState` TEXT NOT NULL DEFAULT 'UNKNOWN', `lastWatchdogAt` INTEGER, PRIMARY KEY(`profileId`), FOREIGN KEY(`profileId`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "vapidPublicKey",
+            "columnName": "vapidPublicKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pushState",
+            "columnName": "pushState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pushError",
+            "columnName": "pushError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pushEndpoint",
+            "columnName": "pushEndpoint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pushP256dh",
+            "columnName": "pushP256dh",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "pushAuth",
+            "columnName": "pushAuth",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bridgeRegisteredEndpoint",
+            "columnName": "bridgeRegisteredEndpoint",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "bridgeRegisteredAt",
+            "columnName": "bridgeRegisteredAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bridgeLeaseExpiresAt",
+            "columnName": "bridgeLeaseExpiresAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "bridgeError",
+            "columnName": "bridgeError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "heartbeatState",
+            "columnName": "heartbeatState",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastHeartbeatAt",
+            "columnName": "lastHeartbeatAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastHeartbeatSent",
+            "columnName": "lastHeartbeatSent",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "heartbeatIntervalSeconds",
+            "columnName": "heartbeatIntervalSeconds",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSyncAt",
+            "columnName": "lastSyncAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "lastSyncError",
+            "columnName": "lastSyncError",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastTestAt",
+            "columnName": "lastTestAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "heartbeatFingerprints",
+            "columnName": "heartbeatFingerprints",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "''"
+          },
+          {
+            "fieldPath": "watchdogState",
+            "columnName": "watchdogState",
+            "affinity": "TEXT",
+            "notNull": true,
+            "defaultValue": "'UNKNOWN'"
+          },
+          {
+            "fieldPath": "lastWatchdogAt",
+            "columnName": "lastWatchdogAt",
+            "affinity": "INTEGER"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "profileId"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profileId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "alerts",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`profileId` TEXT NOT NULL, `fingerprint` TEXT NOT NULL, `status` TEXT NOT NULL, `name` TEXT NOT NULL, `severity` TEXT, `summary` TEXT, `labels` TEXT NOT NULL, `labelsComplete` INTEGER NOT NULL DEFAULT 0, `annotations` TEXT NOT NULL, `startsAt` INTEGER NOT NULL, `endsAt` INTEGER, `groupKey` TEXT, `lastSent` INTEGER NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`profileId`, `fingerprint`), FOREIGN KEY(`profileId`) REFERENCES `profiles`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "profileId",
+            "columnName": "profileId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fingerprint",
+            "columnName": "fingerprint",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "status",
+            "columnName": "status",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "name",
+            "columnName": "name",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "severity",
+            "columnName": "severity",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "summary",
+            "columnName": "summary",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "labels",
+            "columnName": "labels",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "labelsComplete",
+            "columnName": "labelsComplete",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "annotations",
+            "columnName": "annotations",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "startsAt",
+            "columnName": "startsAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "endsAt",
+            "columnName": "endsAt",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "groupKey",
+            "columnName": "groupKey",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "lastSent",
+            "columnName": "lastSent",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "profileId",
+            "fingerprint"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_alerts_profileId",
+            "unique": false,
+            "columnNames": [
+              "profileId"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alerts_profileId` ON `${TABLE_NAME}` (`profileId`)"
+          },
+          {
+            "name": "index_alerts_status",
+            "unique": false,
+            "columnNames": [
+              "status"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_alerts_status` ON `${TABLE_NAME}` (`status`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "profiles",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "profileId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '13fcffbe0f350104b0ffdd7c024beeaf')"
+    ]
+  }
+}

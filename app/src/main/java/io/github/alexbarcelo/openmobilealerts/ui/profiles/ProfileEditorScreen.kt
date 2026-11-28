@@ -144,6 +144,9 @@ private fun ProfileFields(profile: ProfileEntity, update: ((ProfileEntity) -> Pr
     UrlPref(R.string.internal_url, profile.bridgeInternalUrl, notSet) { v -> update { it.copy(bridgeInternalUrl = v) } }
     UrlPref(R.string.external_url, profile.bridgeExternalUrl, notSet) { v -> update { it.copy(bridgeExternalUrl = v) } }
     SecretPref(R.string.bridge_api_token, profile.bridgeApiToken, notSet) { v -> update { it.copy(bridgeApiToken = v) } }
+    if (profile.hasBridge && !profile.hasAlertmanager) {
+        FooterPreference(summary = { Text(stringResource(R.string.bridge_only_footer)) })
+    }
 
     PreferenceCategory(title = { Text(stringResource(R.string.category_connection)) })
     ListPreference(

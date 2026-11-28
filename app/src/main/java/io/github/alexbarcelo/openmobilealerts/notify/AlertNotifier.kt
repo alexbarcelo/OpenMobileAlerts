@@ -17,12 +17,13 @@ import io.github.alexbarcelo.openmobilealerts.R
 import io.github.alexbarcelo.openmobilealerts.alerts.AlertEntity
 import io.github.alexbarcelo.openmobilealerts.alerts.AlertSink
 import io.github.alexbarcelo.openmobilealerts.alerts.ProfileRepository
+import io.github.alexbarcelo.openmobilealerts.heartbeat.PipelineNotifier
 
 /** Posts and cancels all notifications of the app. */
 class AlertNotifier(
     private val context: Context,
     private val profiles: ProfileRepository,
-) : AlertSink {
+) : AlertSink, PipelineNotifier {
     private val manager = NotificationManagerCompat.from(context)
 
     fun createChannels() {
@@ -130,7 +131,7 @@ class AlertNotifier(
     }
 
     /** Posts (or replaces) the profile's persistent pipeline alarm. */
-    fun showHeartbeatLost(profileId: String, profileName: String, problem: PipelineProblem) {
+    override fun showHeartbeatLost(profileId: String, profileName: String, problem: PipelineProblem) {
         val (title, text) = when (problem) {
             PipelineProblem.LOST_CONTACT -> R.string.heartbeat_lost_title to R.string.heartbeat_lost_text
             PipelineProblem.ALERTMANAGER_SILENT -> R.string.watchdog_silent_title to R.string.watchdog_silent_text
@@ -150,7 +151,9 @@ class AlertNotifier(
         post(NotificationIds.heartbeat(profileId), notification)
     }
 
-    fun clearHeartbeatLost(profileId: String) = manager.cancel(NotificationIds.heartbeat(profileId))
+    override fun clearHeartbeatLost(profileId: String) {
+        manager.cancel(NotificationIds.heartbeat(profileId))
+    }
 
     fun showTestReceived(profileId: String, profileName: String) {
         val notification = NotificationCompat.Builder(context, CHANNEL_STATUS)

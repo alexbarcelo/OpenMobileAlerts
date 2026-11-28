@@ -12,9 +12,13 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ProfileEntity::class, ProfileStateEntity::class, AlertEntity::class],
-    version = 2,
+    version = 3,
     exportSchema = true,
-    autoMigrations = [AutoMigration(from = 1, to = 2, spec = OmaDatabase.Migration1To2::class)],
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2, spec = OmaDatabase.Migration1To2::class),
+        // v3: profile_state.bridgeLeaseExpiresAt (nullable, no spec needed).
+        AutoMigration(from = 2, to = 3),
+    ],
 )
 @TypeConverters(Converters::class)
 abstract class OmaDatabase : RoomDatabase() {

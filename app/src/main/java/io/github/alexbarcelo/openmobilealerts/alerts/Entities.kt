@@ -104,6 +104,11 @@ data class ProfileStateEntity(
     /** Endpoint last accepted by the bridge; registered iff equal to [pushEndpoint]. */
     val bridgeRegisteredEndpoint: String? = null,
     val bridgeRegisteredAt: Long? = null,
+    /**
+     * End of the lease granted by the last successful registration (`registeredAt + ttl`), or null
+     * if the bridge reported no `ttl`. The bridge forgets the device after it, and on restart.
+     */
+    val bridgeLeaseExpiresAt: Long? = null,
     val bridgeError: String? = null,
     val heartbeatState: HeartbeatState = HeartbeatState.WAITING,
     /** Local receive time of the last heartbeat. */
@@ -123,6 +128,10 @@ data class ProfileStateEntity(
     val heartbeatFingerprintSet: Set<String>
         get() = heartbeatFingerprints.split(',').filter { it.isNotEmpty() }.toSet()
 
+    /**
+     * The bridge accepted the current endpoint at some point. It does not mean the bridge still
+     * holds the lease: it may have expired, or the bridge may have restarted (protocol §4.3.1).
+     */
     val isBridgeRegistered: Boolean
         get() = pushEndpoint != null && pushEndpoint == bridgeRegisteredEndpoint
 }

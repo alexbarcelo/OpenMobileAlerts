@@ -38,7 +38,7 @@ Single Gradle module `:app`, package `io.github.alexbarcelo.openmobilealerts`. V
 | `push` | `OmaPushService` (UnifiedPush `PushService`; instance name = profile id) and `RegistrationManager` (UnifiedPush register with the bridge VAPID key, bridge device registration). |
 | `alerts` | Room database (`profiles`, `profile_state`, `alerts`), `AlertRepository` (apply pushes, reconcile), `ProfileRepository`. |
 | `notify` | `AlertNotifier`: channels, posting/cancelling, group summaries, stable ids (`NotificationIds`). |
-| `heartbeat` | `HeartbeatMonitor` (dead man's switch on `AlarmManager.setAndAllowWhileIdle`), alarm and boot receivers. |
+| `heartbeat` | `HeartbeatMonitor` (dead man's switch on `AlarmManager.setAndAllowWhileIdle`, re-registration while contact is lost), `HeartbeatPolicy` and `BridgeLeasePolicy` (pure), alarm and boot receivers. |
 | `connection` | `ConnectionPolicy` (pure mode logic) and `ConnectionResolver` (network snapshot, probing, fallback). |
 | `api` | OkHttp clients for Alertmanager API v2 and the bridge device API. |
 | `sync` | `SyncEngine` (pull path), `SyncWorker` and `SyncScheduler` (WorkManager). |
@@ -70,6 +70,11 @@ unknown fields are ignored, and messages with an unknown `v` are dropped without
 - **Stable identities.** Profile id (also the UnifiedPush instance) and bridge device id are UUIDs
   generated once and never changed. Notification ids are hashes of (profile, fingerprint); see
   `NotificationIds`.
+- **Bridge registrations are leases.** The bridge keeps them in memory only and forgets them when
+  they expire or the bridge restarts (protocol §4.3.1). Registering is an idempotent upsert: never
+  skip it because `isBridgeRegistered` is true. The app renews on every sync, on app start and boot,
+  from `HeartbeatMonitor.onHeartbeat` once half the lease passed (`BridgeLeasePolicy`), and from
+  `HeartbeatMonitor.onAlarm` on every alarm while contact is `LOST`.
 - **Pull path is optional.** Nothing in the push path may depend on reaching Alertmanager or the
   bridge. Network failures on the pull path are recorded in `profile_state` and retried on the next
   sync, never thrown at the user.
@@ -89,5 +94,6 @@ unknown fields are ignored, and messages with an unknown `v` are dropped without
   (`me.zhanghai.compose.preference`). Do not build custom widget frameworks.
 - All user-visible text in `res/values/strings.xml`.
 - Business logic that can be tested on the JVM stays free of Android types (see `protocol`,
-  `ConnectionPolicy`, `HeartbeatPolicy`, `AlertRepository` with fakes in tests).
+  `ConnectionPolicy`, `HeartbeatPolicy`, `BridgeLeasePolicy`, and `AlertRepository` and
+  `HeartbeatMonitor` with fakes in tests).
 - Bump the Room database version and add a migration for every schema change.

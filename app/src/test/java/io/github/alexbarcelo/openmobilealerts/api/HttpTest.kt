@@ -33,6 +33,19 @@ class HttpTest {
     }
 
     @Test
+    fun `device registration response with and without a lease`() {
+        assertEquals(
+            BridgeClient.DeviceId("x", 259200),
+            Http.decode(BridgeClient.DeviceId.serializer(), """{"id":"x","ttl":259200}"""),
+        )
+        assertEquals(BridgeClient.DeviceId("x"), Http.decode(BridgeClient.DeviceId.serializer(), """{"id":"x"}"""))
+        assertEquals(
+            BridgeClient.DeviceId("x", 60),
+            Http.decode(BridgeClient.DeviceId.serializer(), """{"id":"x","ttl":60,"extra":{"a":1}}"""),
+        )
+    }
+
+    @Test
     fun `timestamps in UTC and with an offset parse`() {
         assertEquals(Instant.parse("2026-11-27T10:00:00.123Z"), Http.timestamp("2026-11-27T10:00:00.123Z"))
         assertEquals(Instant.parse("2026-11-27T08:00:00Z"), Http.timestamp("2026-11-27T10:00:00+02:00"))

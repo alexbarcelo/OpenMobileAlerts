@@ -30,7 +30,7 @@
         <item quantity="other">%d alerts firing</item>
     </plurals>
     <string name="heartbeat_lost_title">Lost contact with %1$s</string>
-    <string name="heartbeat_lost_text">No heartbeat from the bridge in time. The bridge, the push server or this phone\'s connection may be down; alerts may not be reaching this phone.</string>
+    <string name="heartbeat_lost_text">No heartbeat from the bridge in time. The bridge, the push server or this phone\'s connection may be down, or the bridge restarted and forgot this phone; alerts may not be reaching this phone. The app keeps registering with the bridge again. Without Alertmanager access configured, alerts that resolve meanwhile stay shown until you dismiss them.</string>
     <string name="watchdog_silent_title">Alertmanager silent for %1$s</string>
     <string name="watchdog_silent_text">The bridge is reachable but has not received the Watchdog alert in time. Alertmanager may be down, or no longer delivering to the bridge.</string>
     <string name="watchdog_not_reporting_title">Prometheus not reporting for %1$s</string>
@@ -113,6 +113,7 @@
         <item quantity="one">Alarm after %d heartbeat interval without a heartbeat</item>
         <item quantity="other">Alarm after %d heartbeat intervals without a heartbeat</item>
     </plurals>
+    <string name="bridge_only_footer">The bridge forgets this phone when it restarts, until the app registers again. Alerts that resolve in that gap stay shown on this phone. Configure Alertmanager access above so the app can reconcile them.</string>
     <string name="device_id_footer">Device id at the bridge: %1$s</string>
 
     <!-- Status -->
@@ -128,6 +129,9 @@
     <string name="push_failed">Registration failed (%1$s)</string>
     <string name="push_unregistered">Unregistered by the distributor. Select a distributor again.</string>
     <string name="bridge_registered">Registered, last confirmed %1$s</string>
+    <string name="bridge_registered_lease">Registered %1$s · expires %2$s</string>
+    <string name="bridge_renewal_failing">%1$s. Renewal is failing. %2$s</string>
+    <string name="bridge_lease_expired">Registration expired %1$s; the bridge is not delivering to this phone. Retrying. %2$s</string>
     <string name="bridge_waiting_endpoint">Waiting for a push endpoint</string>
     <string name="bridge_not_registered">Not registered with bridge. Retried on next sync. %1$s</string>
     <string name="heartbeat_waiting">Waiting for first heartbeat</string>

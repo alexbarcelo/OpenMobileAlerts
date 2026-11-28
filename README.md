@@ -24,7 +24,8 @@ running next to it. The bridge encrypts them and sends them as Web Push messages
 distributor, which wakes up the app. The phone never needs to reach Alertmanager to get notified.
 
 Reaching Alertmanager directly (on your LAN, over a VPN or through a public URL) is optional. It is
-used to catch up on missed pushes, to create silences and to register the phone with the bridge.
+used to catch up on missed pushes and to create silences. The phone does need to reach the bridge
+from time to time to keep its registration alive (see [Bridge registration](#bridge-registration)).
 
 ## Requirements
 
@@ -76,8 +77,8 @@ Check a downloaded APK with `apksigner verify --print-certs openmobilealerts-vX.
 6. **Send a test push.** A *Test notification received* notification confirms that the whole push
    path works.
 
-The **Status** tab shows, per server, whether push registration and bridge registration succeeded,
-the bridge heartbeat and the `Watchdog` state. Problems such as a missing distributor or disabled notifications are shown
+The **Status** tab shows, per server, whether push registration and bridge registration succeeded
+(and when the bridge registration expires), the bridge heartbeat and the `Watchdog` state. Problems such as a missing distributor or disabled notifications are shown
 there as well.
 
 ## Heartbeat
@@ -93,7 +94,8 @@ that Prometheus, Alertmanager, the bridge, the push server and the distributor a
   default and can be changed per server, so with the defaults you are alarmed about **one hour**
   after something breaks.
 - No heartbeat in time: **Lost contact with &lt;server&gt;** (bridge, push server, distributor or
-  the phone's connection).
+  the phone's connection, or the bridge restarted and forgot this phone). While contact is lost the
+  app registers with the bridge again every heartbeat interval; see below.
 - Heartbeats arrive, but the `Watchdog` is older than its interval × grace factor: **Alertmanager
   silent** (Alertmanager down, or no longer delivering to the bridge).
 - The `Watchdog` resolved: Prometheus stopped evaluating rules. The bridge reports it right away and
@@ -102,6 +104,23 @@ that Prometheus, Alertmanager, the bridge, the push server and the distributor a
 
 Android may delay the alarm by a few minutes while the phone is idle. Exempting the app (and your
 distributor) from battery optimisation makes delivery more reliable.
+
+## Bridge registration
+
+The bridge keeps no state on disk. A phone's registration is a lease (72 hours by bridge default)
+that the bridge forgets when it runs out or when the bridge restarts. The app renews it:
+
+- on every sync (every 15 minutes when Android allows it), on app start, after a reboot and after an
+  app update;
+- whenever a heartbeat arrives and half of the lease has passed;
+- as soon as contact is lost, and again every heartbeat interval while it stays lost.
+
+The bridge answers a new registration with an immediate heartbeat, so contact is restored, and the
+alarm cleared, right after the bridge restarts and the phone registers again. Alerts pushed in the
+meantime are not queued for the phone. With Alertmanager access configured, the app reconciles them
+as soon as contact is back. Without it, firing alerts come back on Alertmanager's `repeat_interval`,
+but an alert that resolved in the gap stays shown until it fires and resolves again, or you dismiss
+it.
 
 ## Privacy
 

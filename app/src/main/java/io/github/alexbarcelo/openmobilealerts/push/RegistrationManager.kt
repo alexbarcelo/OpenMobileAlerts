@@ -7,6 +7,7 @@ import io.github.alexbarcelo.openmobilealerts.alerts.PushState
 import io.github.alexbarcelo.openmobilealerts.api.BridgeClient
 import io.github.alexbarcelo.openmobilealerts.connection.ConnectionResolver
 import io.github.alexbarcelo.openmobilealerts.connection.Target
+import io.github.alexbarcelo.openmobilealerts.heartbeat.BridgeLeasePolicy
 import io.github.alexbarcelo.openmobilealerts.settings.SettingsRepository
 import org.unifiedpush.android.connector.UnifiedPush
 import java.io.IOException
@@ -69,7 +70,10 @@ class RegistrationManager(
         }
     }
 
-    /** Registers the current endpoint with the bridge. Returns true on success. */
+    /**
+     * Registers the current endpoint with the bridge, starting or renewing its lease. Returns true
+     * on success. Always sends the request: the bridge holds registrations in memory only.
+     */
     suspend fun registerWithBridge(profile: ProfileEntity): Boolean {
         val state = profiles.getState(profile.id)
         val endpoint = state.pushEndpoint ?: return false
@@ -83,11 +87,15 @@ class RegistrationManager(
             auth = auth,
         )
         return try {
-            resolver.withBaseUrl(profile, Target.BRIDGE) { bridge.registerDevice(it, profile.bridgeApiToken, device) }
+            val registeredAt = System.currentTimeMillis()
+            val registration = resolver.withBaseUrl(profile, Target.BRIDGE) {
+                bridge.registerDevice(it, profile.bridgeApiToken, device)
+            }
             profiles.updateState(profile.id) {
                 it.copy(
                     bridgeRegisteredEndpoint = endpoint,
-                    bridgeRegisteredAt = System.currentTimeMillis(),
+                    bridgeRegisteredAt = registeredAt,
+                    bridgeLeaseExpiresAt = BridgeLeasePolicy.expiresAt(registeredAt, registration.ttlSeconds),
                     bridgeError = null,
                 )
             }

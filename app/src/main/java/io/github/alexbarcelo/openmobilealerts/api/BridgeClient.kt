@@ -15,13 +15,17 @@ class BridgeClient(private val http: OkHttpClient) {
         return Http.decode(VapidResponse.serializer(), http.fetch(request)).publicKey
     }
 
-    /** Creates or updates (by id) this device at the bridge. */
-    suspend fun registerDevice(baseUrl: String, apiToken: String, device: DeviceRegistration): String {
+    /**
+     * Creates or updates (by id) this device at the bridge, starting or renewing its lease
+     * (protocol §4.3.1). The bridge keeps registrations in memory only, so this must be repeated.
+     */
+    suspend fun registerDevice(baseUrl: String, apiToken: String, device: DeviceRegistration): Registration {
         val request = Http.request(Http.join(baseUrl, "/api/v1/devices"))
             .auth(HttpAuth.Bearer(apiToken))
             .post(Http.json.encodeToString(DeviceRegistration.serializer(), device).toRequestBody(Http.JSON))
             .build()
-        return Http.decode(DeviceId.serializer(), http.fetch(request)).id
+        val response = Http.decode(DeviceId.serializer(), http.fetch(request))
+        return Registration(response.id, response.ttl?.takeIf { it > 0 })
     }
 
     suspend fun deleteDevice(baseUrl: String, apiToken: String, deviceId: String) {
@@ -53,6 +57,9 @@ class BridgeClient(private val http: OkHttpClient) {
         val auth: String,
     )
 
+    /** A registration accepted by the bridge; [ttlSeconds] is the lease length, null if not reported. */
+    data class Registration(val id: String, val ttlSeconds: Long?)
+
     @Serializable
-    internal data class DeviceId(val id: String)
+    internal data class DeviceId(val id: String, val ttl: Long? = null)
 }

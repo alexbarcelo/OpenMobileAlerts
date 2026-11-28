@@ -64,6 +64,8 @@ class SyncEngine(
         if (profile.hasBridge) {
             registration.ensurePushRegistration(profile)
             val state = profiles.getState(profile.id)
+            // Unconditional on purpose, even when isBridgeRegistered: the bridge keeps registrations
+            // as in-memory leases and forgets them on restart (protocol §4.3.1). This renews the lease.
             if (state.pushEndpoint != null) registration.registerWithBridge(profile)
         }
 

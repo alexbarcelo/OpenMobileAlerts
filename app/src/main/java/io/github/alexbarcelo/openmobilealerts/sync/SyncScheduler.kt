@@ -12,10 +12,11 @@ import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.workDataOf
+import io.github.alexbarcelo.openmobilealerts.heartbeat.SyncTrigger
 import java.util.concurrent.TimeUnit
 
 /** Schedules [SyncWorker]: periodically, on connectivity changes and on demand. */
-class SyncScheduler(private val context: Context) {
+class SyncScheduler(private val context: Context) : SyncTrigger {
     private val workManager get() = WorkManager.getInstance(context)
     private val constraints = Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()
 
@@ -37,8 +38,13 @@ class SyncScheduler(private val context: Context) {
         workManager.enqueueUniqueWork(name, ExistingWorkPolicy.REPLACE, request)
     }
 
-    /** Registers the profile's current push endpoint with the bridge, retrying with backoff. */
-    fun registerWithBridge(profileId: String) {
+    override fun syncProfile(profileId: String) = syncNow(profileId)
+
+    /**
+     * Registers the profile's current push endpoint with the bridge, starting or renewing its lease,
+     * retrying with backoff.
+     */
+    override fun registerWithBridge(profileId: String) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(constraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, BRIDGE_BACKOFF_SECONDS, TimeUnit.SECONDS)

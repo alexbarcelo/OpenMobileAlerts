@@ -34,6 +34,8 @@ import io.github.alexbarcelo.openmobilealerts.alerts.HeartbeatState
 import io.github.alexbarcelo.openmobilealerts.alerts.WatchdogState
 import io.github.alexbarcelo.openmobilealerts.alerts.ProfileWithState
 import io.github.alexbarcelo.openmobilealerts.alerts.PushState
+import io.github.alexbarcelo.openmobilealerts.heartbeat.BridgeLeasePolicy
+import io.github.alexbarcelo.openmobilealerts.ui.relativeTime
 import io.github.alexbarcelo.openmobilealerts.ui.relativeTimeOrNever
 
 enum class Health { OK, PENDING, PROBLEM }
@@ -88,16 +90,29 @@ fun ProfileStatusCard(
         }
         StatusRow(stringResource(R.string.status_push), pushText, pushHealth)
 
+        val now = System.currentTimeMillis()
+        val leaseExpiresAt = state.bridgeLeaseExpiresAt
+        val leaseExpired = leaseExpiresAt != null && now >= leaseExpiresAt
+        // Past half the lease the app should have renewed it: renewals are failing.
+        val leaseOverdue = BridgeLeasePolicy.needsRenewal(state.bridgeRegisteredAt, leaseExpiresAt, now)
         val bridgeHealth = when {
-            state.isBridgeRegistered -> Health.OK
             state.pushEndpoint == null -> Health.PENDING
-            else -> Health.PROBLEM
+            !state.isBridgeRegistered || leaseOverdue -> Health.PROBLEM
+            else -> Health.OK
         }
         val bridgeText = when {
-            state.isBridgeRegistered ->
-                stringResource(R.string.bridge_registered, relativeTimeOrNever(state.bridgeRegisteredAt))
             state.pushEndpoint == null -> stringResource(R.string.bridge_waiting_endpoint)
-            else -> stringResource(R.string.bridge_not_registered, state.bridgeError.orEmpty())
+            !state.isBridgeRegistered -> stringResource(R.string.bridge_not_registered, state.bridgeError.orEmpty())
+            leaseExpired -> stringResource(R.string.bridge_lease_expired, relativeTime(leaseExpiresAt), state.bridgeError.orEmpty())
+            leaseExpiresAt != null -> {
+                val text = stringResource(
+                    R.string.bridge_registered_lease,
+                    relativeTimeOrNever(state.bridgeRegisteredAt),
+                    relativeTime(leaseExpiresAt),
+                )
+                if (leaseOverdue) stringResource(R.string.bridge_renewal_failing, text, state.bridgeError.orEmpty()) else text
+            }
+            else -> stringResource(R.string.bridge_registered, relativeTimeOrNever(state.bridgeRegisteredAt))
         }
         StatusRow(stringResource(R.string.status_bridge), bridgeText, bridgeHealth)
 
