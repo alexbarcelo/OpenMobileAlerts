@@ -1,0 +1,108 @@
+name: Release
+
+# Push a tag vMAJOR.MINOR.PATCH matching versionName in app/build.gradle.kts. The workflow checks the
+# version, builds and signs the release APK, and publishes it as a GitHub release (for Obtainium and
+# as the reference binary F-Droid compares its reproducible build against).
+#
+# Repository secrets:
+#   OMA_KEYSTORE_BASE64    base64 of the release keystore (PKCS12)
+#   OMA_KEYSTORE_PASSWORD  keystore password
+#   OMA_KEY_ALIAS          key alias
+#   OMA_KEY_PASSWORD       key password (same as the keystore password for PKCS12)
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+env:
+  # SHA-256 of the release signing certificate. A release signed with any other key fails.
+  EXPECTED_CERT_SHA256: cdbf150c10225313bf04c9532f653cc09538a330b50115bee710796f75f52ccf
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check tag, version and changelog
+        id: version
+        run: scripts/check-release.sh "$GITHUB_REF_NAME" | tee -a "$GITHUB_OUTPUT"
+
+      - uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+        with:
+          cache-read-only: true
+
+      - name: Test and lint
+        run: ./gradlew testDebugUnitTest lint
+
+      - name: Decode keystore
+        env:
+          OMA_KEYSTORE_BASE64: ${{ secrets.OMA_KEYSTORE_BASE64 }}
+        run: |
+          [ -n "$OMA_KEYSTORE_BASE64" ] || { echo "::error::secret OMA_KEYSTORE_BASE64 is not set"; exit 1; }
+          echo "$OMA_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/release.jks"
+
+      - name: Build signed release APK
+        env:
+          OMA_KEYSTORE: ${{ runner.temp }}/release.jks
+          OMA_KEYSTORE_PASSWORD: ${{ secrets.OMA_KEYSTORE_PASSWORD }}
+          OMA_KEY_ALIAS: ${{ secrets.OMA_KEY_ALIAS }}
+          OMA_KEY_PASSWORD: ${{ secrets.OMA_KEY_PASSWORD }}
+        # From scratch, so the published APK never depends on cached outputs.
+        run: ./gradlew --no-build-cache assembleRelease
+
+      - name: Remove keystore
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.jks"
+
+      - name: Verify signature
+        run: |
+          apk=app/build/outputs/apk/release/app-release.apk
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner"
+          "$apksigner" verify --verbose --print-certs "$apk" | tee "$RUNNER_TEMP/signature.txt"
+          actual=$(sed -nE 's/^Signer #1 certificate SHA-256 digest: ([0-9a-f]+)$/\1/p' "$RUNNER_TEMP/signature.txt")
+          if [ "$actual" != "$EXPECTED_CERT_SHA256" ]; then
+            echo "::error::APK signed with certificate $actual, expected $EXPECTED_CERT_SHA256"
+            exit 1
+          fi
+
+      - name: Prepare release files
+        id: files
+        run: |
+          name="openmobilealerts-${GITHUB_REF_NAME}.apk"
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/$name"
+          (cd dist && sha256sum "$name" > "$name.sha256")
+          cat dist/*.sha256
+          echo "apk=$name" >> "$GITHUB_OUTPUT"
+
+      - name: Publish GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ steps.version.outputs.version_name }}
+          VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: |
+          {
+            cat "fastlane/metadata/android/en-US/changelogs/$VERSION_CODE.txt"
+            echo
+            echo "Signing certificate SHA-256: \`$EXPECTED_CERT_SHA256\`"
+          } > "$RUNNER_TEMP/notes.md"
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --title "OpenMobileAlerts $VERSION_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md" \
+            --verify-tag

@@ -16,6 +16,17 @@ Gradle needs JDK 17+ (AGP requirement). Point `JAVA_HOME` (or `-Dorg.gradle.java
 suitable JDK in your shell; do not commit a JDK path. `local.properties` holds `sdk.dir` and is not
 committed.
 
+## Releasing
+
+1. Set `versionName` (MAJOR.MINOR.PATCH) and `versionCode` (= MAJOR·10000 + MINOR·100 + PATCH) in
+   `app/build.gradle.kts`, and write `fastlane/metadata/android/en-US/changelogs/<versionCode>.txt`
+   (at most 500 bytes).
+2. `scripts/check-release.sh vX.Y.Z` must pass; commit.
+3. Push the tag `vX.Y.Z`. `.github/workflows/release.yml` checks it again, builds and signs the APK
+   with the `OMA_*` repository secrets, verifies the signing certificate and publishes the GitHub
+   release. Never sign with any other key: the certificate SHA-256 is pinned in the workflow and the
+   README.
+
 ## Layout
 
 Single Gradle module `:app`, package `io.github.alexbarcelo.openmobilealerts`. Versions live only in

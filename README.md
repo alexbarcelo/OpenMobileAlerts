@@ -36,6 +36,20 @@ used to catch up on missed pushes, to create silences and to register the phone 
   [bridge documentation](https://github.com/alexbarcelo/openmobilealerts-bridge). Have its URL and API
   token at hand.
 
+## Installing
+
+Download the APK from the [GitHub releases](https://github.com/alexbarcelo/openmobilealerts/releases),
+or add `https://github.com/alexbarcelo/openmobilealerts` to [Obtainium](https://obtainium.imranr.dev/)
+to get updates automatically.
+
+Releases are signed with this certificate (SHA-256):
+
+```
+cd:bf:15:0c:10:22:53:13:bf:04:c9:53:2f:65:3c:c0:95:38:a3:30:b5:01:15:be:e7:10:79:6f:75:f5:2c:cf
+```
+
+Check a downloaded APK with `apksigner verify --print-certs openmobilealerts-vX.Y.Z.apk`.
+
 ## Setting up the phone
 
 1. Install a UnifiedPush distributor and complete its own setup.
