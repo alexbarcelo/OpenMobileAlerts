@@ -1,0 +1,13 @@
+<p>OpenMobileAlerts shows Prometheus Alertmanager alerts as Android notifications, delivered through UnifiedPush. No Google services are involved: pushes travel through the distributor of your choice (ntfy, NextPush, Sunup, …).</p>
+
+<p><b>Features</b></p>
+<ul>
+<li>Firing alerts appear as notifications, one notification channel per severity (critical, warning, other); resolved alerts clear them.</li>
+<li>Dead man's switch: the bridge sends a regular heartbeat through the push pipeline and reports whether your always-firing Watchdog alert still arrives. If something breaks, a persistent alarm says which part: lost contact, Alertmanager silent or Prometheus not reporting.</li>
+<li>Reconciles with Alertmanager when reachable, so missed pushes are caught up.</li>
+<li>Silence an alert straight from the phone.</li>
+<li>Several servers, each with internal and external URLs and a connection mode (automatic, Wi-Fi only, VPN only, always).</li>
+<li>No location permission, no tracking, no proprietary libraries.</li>
+</ul>
+
+<p>Requires the OpenMobileAlerts bridge running next to Alertmanager, and a UnifiedPush distributor installed on the phone.</p>

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  OpenMobileAlerts icon. 108×108 adaptive-icon grid: everything sits inside the 66-unit safe zone
+  (circle of radius 33 around the centre). The bell and the delivery arrow each cast a solid,
+  offset shadow. Source for app/src/main/res/drawable/ic_launcher_foreground.xml and the fastlane icon.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="512" height="512" viewBox="0 0 108 108">
+  <defs>
+    <path id="bell" d="M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z"/>
+    <path id="arrow" d="M36,66h26v-5l10,7.5l-10,7.5v-5h-26z"/>
+  </defs>
+  <rect width="108" height="108" fill="#B3261E"/>
+  <!-- shadows -->
+  <g fill="#5F120D" transform="translate(3,3)">
+    <use xlink:href="#bell" transform="translate(33,22.6) scale(1.75)"/>
+    <use xlink:href="#arrow"/>
+  </g>
+  <!-- shapes -->
+  <g fill="#FFFFFF">
+    <use xlink:href="#bell" transform="translate(33,22.6) scale(1.75)"/>
+    <use xlink:href="#arrow"/>
+  </g>
+  <path fill="#B3261E" transform="translate(33,22.6) scale(1.75)" d="M11,7.5h2v5.5h-2zM11,14.5h2v2h-2z"/>
+</svg>

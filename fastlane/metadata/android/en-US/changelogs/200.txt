@@ -1,0 +1,1 @@
+First release: push notifications for Alertmanager alerts, heartbeat monitoring, sync with Alertmanager and silences.

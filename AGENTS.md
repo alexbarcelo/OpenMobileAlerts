@@ -1,0 +1,82 @@
+# AGENTS.md
+
+Guidance for coding agents working on this repository. User-facing documentation lives in
+`README.md`.
+
+## Commands
+
+```sh
+./gradlew assembleDebug                      # build
+./gradlew testDebugUnitTest                  # JVM unit tests
+./gradlew lint                               # Android lint, must report no errors
+./gradlew assembleDebug testDebugUnitTest lint   # what must pass before a change is done
+```
+
+Gradle needs JDK 17+ (AGP requirement). Point `JAVA_HOME` (or `-Dorg.gradle.java.home=…`) at a
+suitable JDK in your shell; do not commit a JDK path. `local.properties` holds `sdk.dir` and is not
+committed.
+
+## Layout
+
+Single Gradle module `:app`, package `io.github.alexbarcelo.openmobilealerts`. Versions live only in
+`gradle/libs.versions.toml`. Room schemas are exported to `app/schemas/` and must be committed.
+
+| Package | Responsibility |
+|---|---|
+| `protocol` | Push payload models and `OmaParser` (JSON → `OmaMessage`). No Android dependencies. |
+| `push` | `OmaPushService` (UnifiedPush `PushService`; instance name = profile id) and `RegistrationManager` (UnifiedPush register with the bridge VAPID key, bridge device registration). |
+| `alerts` | Room database (`profiles`, `profile_state`, `alerts`), `AlertRepository` (apply pushes, reconcile), `ProfileRepository`. |
+| `notify` | `AlertNotifier`: channels, posting/cancelling, group summaries, stable ids (`NotificationIds`). |
+| `heartbeat` | `HeartbeatMonitor` (dead man's switch on `AlarmManager.setAndAllowWhileIdle`), alarm and boot receivers. |
+| `connection` | `ConnectionPolicy` (pure mode logic) and `ConnectionResolver` (network snapshot, probing, fallback). |
+| `api` | OkHttp clients for Alertmanager API v2 and the bridge device API. |
+| `sync` | `SyncEngine` (pull path), `SyncWorker` and `SyncScheduler` (WorkManager). |
+| `settings` | DataStore-backed app settings. |
+| `ui` | Compose screens, one subpackage per area; `OmaApp` holds navigation. |
+
+`AppContainer` wires everything by hand (no DI framework); `OmaApplication.container` is the single
+instance.
+
+## Protocol
+
+The wire protocol (push payload and bridge HTTP API) is owned by the bridge project and specified in
+<https://github.com/alexbarcelo/openmobilealerts-bridge/blob/main/docs/protocol.md>. Do not change
+field names or semantics here; change the specification there first. Keep `OmaParser` tolerant:
+unknown fields are ignored, and messages with an unknown `v` are dropped without error.
+
+## Invariants
+
+- **Idempotent, ordered apply.** Alerts are keyed by (profile id, fingerprint). Each row stores the
+  `sent` (epoch ms) of the last applied update; an update whose `sent` is not newer is ignored.
+  Duplicate and out-of-order pushes must stay harmless. Each message is applied on its own; parts
+  are never reassembled.
+- **Reconcile against a snapshot time.** `AlertRepository.reconcile` receives the time taken *before*
+  the Alertmanager request. Rows it touches get that time as `lastSent`, and rows with a newer
+  `lastSent` are left alone, so pushes and syncs cannot undo each other.
+- **Watchdog alerts are not alerts.** Heartbeats are the bridge's pings (no items); they drive
+  `HeartbeatMonitor` (lost contact) and carry the Watchdog state (`hb.wd`). The Watchdog
+  fingerprints in `hb.wd.fps` are recorded and excluded from reconciliation.
+- **Stable identities.** Profile id (also the UnifiedPush instance) and bridge device id are UUIDs
+  generated once and never changed. Notification ids are hashes of (profile, fingerprint); see
+  `NotificationIds`.
+- **Pull path is optional.** Nothing in the push path may depend on reaching Alertmanager or the
+  bridge. Network failures on the pull path are recorded in `profile_state` and retried on the next
+  sync, never thrown at the user.
+- **Profile config vs. runtime state.** The editor writes `profiles`; push, sync and heartbeat code
+  write `profile_state` via `ProfileRepository.updateState`. Do not mix them.
+- **F-Droid compatible.** No Google Play Services, Firebase or other proprietary dependencies; only
+  the `google()` and `mavenCentral()` repositories.
+- **Reproducible release builds.** The unsigned release APK must be byte-identical across machines
+  and checkout paths: no timestamps, git metadata or build-machine values in the build, and
+  `versionCode`/`versionName` stay literals in `app/build.gradle.kts` (F-Droid reads them there).
+  Signing comes only from the `OMA_*` environment variables.
+
+## Conventions
+
+- Kotlin official code style, trailing commas, no wildcard imports.
+- UI uses stock Material 3 components; settings-like screens use ComposePreference
+  (`me.zhanghai.compose.preference`). Do not build custom widget frameworks.
+- All user-visible text in `res/values/strings.xml`.
+- Business logic that can be tested on the JVM stays free of Android types (see `protocol`,
+  `ConnectionPolicy`, `HeartbeatPolicy`, `AlertRepository` with fakes in tests).
+- Bump the Room database version and add a migration for every schema change.
