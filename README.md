@@ -1,7 +1,7 @@
 # OpenMobileAlerts
 
 Android notifications for [Prometheus Alertmanager](https://prometheus.io/docs/alerting/latest/alertmanager/),
-processed through a custom bridge ([OpenMobileAlerts-bridge](https://github.com/alexbarcelo/OpenMobileAlerts-bridge)]),
+processed through a custom bridge ([OpenMobileAlerts-bridge](https://github.com/alexbarcelo/OpenMobileAlerts-bridge)),
 and delivered over [UnifiedPush](https://unifiedpush.org/). Free software, no Google services.
 
 - **Alerts as notifications.** Firing alerts show up as notifications, with one channel per
