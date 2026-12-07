@@ -90,7 +90,8 @@ fun ProfileStatusCard(
             PushState.WAITING_FOR_VAPID -> stringResource(R.string.push_waiting_vapid)
             PushState.PENDING -> stringResource(R.string.push_pending)
             PushState.REGISTERED -> stringResource(R.string.push_registered)
-            PushState.FAILED -> stringResource(R.string.push_failed, state.pushError.orEmpty())
+            PushState.FAILED -> stringResource(R.string.push_failed, state.pushError.orEmpty()) +
+                distributorHint(state.pushError)?.let { "\n" + stringResource(it) }.orEmpty()
             PushState.UNREGISTERED -> stringResource(R.string.push_unregistered)
         }
         StatusRow(stringResource(R.string.status_push), pushText, pushHealth)
@@ -259,3 +260,14 @@ fun appLabel(context: Context, packageName: String): String = try {
 }
 
 const val DISTRIBUTORS_URL = "https://unifiedpush.org/users/distributors/"
+
+/**
+ * A hint for a UnifiedPush registration failure, keyed by the `FailedReason` name stored in
+ * `pushError`. The distributor only reports a coarse reason (e.g. NextPush with a stale Nextcloud
+ * login fails as INTERNAL_ERROR), so point the user at the distributor app.
+ */
+private fun distributorHint(pushError: String?): Int? = when (pushError) {
+    "INTERNAL_ERROR", "ACTION_REQUIRED" -> R.string.push_failed_hint_distributor
+    "NETWORK" -> R.string.push_failed_hint_network
+    else -> null
+}

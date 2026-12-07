@@ -151,6 +151,8 @@
     <string name="push_pending">Waiting for the distributor</string>
     <string name="push_registered">Registered</string>
     <string name="push_failed">Registration failed (%1$s)</string>
+    <string name="push_failed_hint_distributor">The distributor app could not register. Open it and check that it is logged in (e.g. NextPush needs a valid Nextcloud login) and can reach its server.</string>
+    <string name="push_failed_hint_network">The distributor could not reach its push server. Check the network and the distributor app.</string>
     <string name="push_unregistered">Unregistered by the distributor. Select a distributor again.</string>
     <string name="bridge_registered">Registered, last confirmed %1$s</string>
     <string name="bridge_registered_lease">Registered %1$s · expires %2$s</string>

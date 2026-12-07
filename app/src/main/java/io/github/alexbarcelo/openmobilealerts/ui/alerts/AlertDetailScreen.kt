@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.text.format.DateUtils
 import android.widget.Toast
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -141,7 +142,12 @@ fun AlertDetailScreen(profileId: String, fingerprint: String, onBack: () -> Unit
                     }
                 ListItem(
                     supportingContent = { Text(formatTime(a.startsAt)) },
-                    trailingContent = { Text(relativeTime(a.startsAt)) },
+                    // Past a week the "relative" span is just a date again, repeating the line above.
+                    trailingContent = if (System.currentTimeMillis() - a.startsAt < DateUtils.WEEK_IN_MILLIS) {
+                        { Text(relativeTime(a.startsAt)) }
+                    } else {
+                        null
+                    },
                 ) { Text(stringResource(R.string.started_at)) }
                 if (a.status == AlertStatus.RESOLVED) {
                     ListItem(

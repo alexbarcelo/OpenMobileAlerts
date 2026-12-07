@@ -41,7 +41,10 @@ class OmaPushService : PushService() {
 
     override fun onMessage(message: PushMessage, instance: String) {
         if (!message.decrypted) {
-            Log.w(TAG, "dropping undecrypted message for $instance")
+            // The bridge encrypted with keys this subscription no longer has (e.g. it holds a stale
+            // registration). Registering again sends the current keys; WorkManager coalesces repeats.
+            Log.w(TAG, "undecryptable message for $instance; registering with the bridge again")
+            container.syncScheduler.registerWithBridge(instance)
             return
         }
         val result = OmaParser.parse(message.content)
