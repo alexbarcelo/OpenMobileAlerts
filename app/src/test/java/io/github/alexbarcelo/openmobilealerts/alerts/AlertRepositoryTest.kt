@@ -45,7 +45,7 @@ class AlertRepositoryTest {
     )
 
     private fun alertMsg(sent: Instant, vararg items: OmaItem) =
-        OmaMessage(OmaType.ALERT, sent, 1, 1, null, items.toList())
+        OmaMessage(OmaType.ALERT, sent, 1, 1, items.toList())
 
     @Test
     fun `firing push inserts and notifies`() = runTest {
@@ -156,6 +156,16 @@ class AlertRepositoryTest {
         assertEquals("Remote", stored.name)
         assertEquals("warning", stored.severity)
         assertEquals(listOf("show:r:true"), sink.events)
+    }
+
+    @Test
+    fun `generator url from sync survives later pushes`() = runTest {
+        val url = "http://prometheus:9090/graph?g0.expr=up"
+        repo.reconcile(profile, listOf(remote("r").copy(generatorUrl = url)), t0)
+        assertEquals(url, dao.get(profile, "r")!!.generatorUrl)
+
+        repo.applyPush(profile, alertMsg(t0.plusSeconds(10), item("r", AlertStatus.RESOLVED)))
+        assertEquals(url, dao.get(profile, "r")!!.generatorUrl)
     }
 
     @Test

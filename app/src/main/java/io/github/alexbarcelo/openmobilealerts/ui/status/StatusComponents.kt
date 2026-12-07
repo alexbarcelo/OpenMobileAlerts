@@ -30,11 +30,15 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import io.github.alexbarcelo.openmobilealerts.R
-import io.github.alexbarcelo.openmobilealerts.alerts.HeartbeatState
+import io.github.alexbarcelo.openmobilealerts.alerts.CheckInterval
+import io.github.alexbarcelo.openmobilealerts.alerts.CheckState
+import io.github.alexbarcelo.openmobilealerts.alerts.ProfileStateEntity
 import io.github.alexbarcelo.openmobilealerts.alerts.WatchdogState
 import io.github.alexbarcelo.openmobilealerts.alerts.ProfileWithState
 import io.github.alexbarcelo.openmobilealerts.alerts.PushState
+import io.github.alexbarcelo.openmobilealerts.connection.UnavailableReason
 import io.github.alexbarcelo.openmobilealerts.heartbeat.BridgeLeasePolicy
+import io.github.alexbarcelo.openmobilealerts.ui.checkIntervalLabel
 import io.github.alexbarcelo.openmobilealerts.ui.relativeTime
 import io.github.alexbarcelo.openmobilealerts.ui.relativeTimeOrNever
 
@@ -65,6 +69,7 @@ fun ProfileStatusCard(
     item: ProfileWithState,
     busy: Boolean,
     onSendTest: () -> Unit,
+    onCheckNow: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val (profile, state) = item
@@ -116,15 +121,10 @@ fun ProfileStatusCard(
         }
         StatusRow(stringResource(R.string.status_bridge), bridgeText, bridgeHealth)
 
-        val lastSeen = relativeTimeOrNever(state.lastHeartbeatAt)
-        val (hbText, hbHealth) = when (state.heartbeatState) {
-            HeartbeatState.WAITING -> stringResource(R.string.heartbeat_waiting) to Health.PENDING
-            HeartbeatState.OK -> stringResource(R.string.heartbeat_ok, lastSeen) to Health.OK
-            HeartbeatState.LOST -> stringResource(R.string.heartbeat_lost, lastSeen) to Health.PROBLEM
-        }
-        StatusRow(stringResource(R.string.status_heartbeat), hbText, hbHealth)
+        val (checkText, checkHealth) = checkStatus(profile.bridgeCheckInterval, state)
+        StatusRow(stringResource(R.string.status_check), checkText, checkHealth)
 
-        if (state.heartbeatState != HeartbeatState.WAITING) {
+        if (state.lastHeartbeatAt != null) {
             val wdSeen = relativeTimeOrNever(state.lastWatchdogAt)
             val (wdText, wdHealth) = when (state.watchdogState) {
                 WatchdogState.UNKNOWN -> stringResource(R.string.watchdog_unknown) to Health.PENDING
@@ -132,9 +132,13 @@ fun ProfileStatusCard(
                 WatchdogState.SILENT -> stringResource(R.string.watchdog_silent, wdSeen) to Health.PROBLEM
                 WatchdogState.NOT_REPORTING -> stringResource(R.string.watchdog_not_reporting, wdSeen) to Health.PROBLEM
             }
-            // While contact is lost, the Watchdog state is stale: show it as pending, not OK.
-            val shownHealth = if (state.heartbeatState == HeartbeatState.LOST && wdHealth == Health.OK) Health.PENDING else wdHealth
-            StatusRow(stringResource(R.string.status_watchdog), wdText, shownHealth)
+            // Reported by the bridge in its last heartbeat; stale while push delivery is failing.
+            val shownHealth = if (state.checkState == CheckState.PUSH_FAILED && wdHealth == Health.OK) Health.PENDING else wdHealth
+            StatusRow(
+                stringResource(R.string.status_watchdog),
+                stringResource(R.string.watchdog_as_of, wdText, relativeTime(state.lastHeartbeatAt)),
+                shownHealth,
+            )
         }
 
         if (profile.hasAlertmanager) {
@@ -151,11 +155,49 @@ fun ProfileStatusCard(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             horizontalArrangement = Arrangement.End,
         ) {
+            TextButton(onClick = onCheckNow, enabled = !busy && profile.hasBridge && state.checkRequestedAt == null) {
+                Text(stringResource(R.string.check_now))
+            }
             TextButton(onClick = onSendTest, enabled = !busy && state.isBridgeRegistered) {
                 Text(stringResource(R.string.send_test_push))
             }
         }
     }
+}
+
+/** Text and health of the bridge check of a profile. */
+@Composable
+private fun checkStatus(interval: CheckInterval, state: ProfileStateEntity): Pair<String, Health> {
+    val lastOk = relativeTimeOrNever(state.lastCheckOkAt)
+    val error = state.checkError.orEmpty()
+    val waiting = state.checkRequestedAt != null
+    return when {
+        state.checkState == CheckState.PUSH_FAILED ->
+            stringResource(R.string.check_push_failed, lastOk) to Health.PROBLEM
+        state.checkState == CheckState.BRIDGE_REJECTED ->
+            stringResource(R.string.check_rejected, error) to Health.PROBLEM
+        state.checkState == CheckState.BRIDGE_UNREACHABLE ->
+            stringResource(R.string.check_unreachable, lastOk, error) to Health.PROBLEM
+        waiting -> stringResource(R.string.check_waiting, lastOk) to Health.PENDING
+        state.checkDeferred ->
+            stringResource(R.string.check_deferred, lastOk, deferredReason(error)) to
+                (if (state.checkState == CheckState.OK) Health.OK else Health.PENDING)
+        state.checkFailingSince != null ->
+            stringResource(R.string.check_retrying, lastOk, error) to Health.PENDING
+        state.checkState == CheckState.OK ->
+            stringResource(R.string.check_ok, lastOk, checkIntervalLabel(interval)) to Health.OK
+        else -> stringResource(R.string.check_never) to Health.PENDING
+    }
+}
+
+@Composable
+private fun deferredReason(reason: String): String = when (reason) {
+    UnavailableReason.NO_NETWORK.name -> stringResource(R.string.unavailable_no_network)
+    UnavailableReason.NOT_ON_WIFI.name -> stringResource(R.string.unavailable_not_on_wifi)
+    UnavailableReason.NO_VPN.name -> stringResource(R.string.unavailable_no_vpn)
+    UnavailableReason.ON_MOBILE_DATA.name -> stringResource(R.string.unavailable_mobile_data)
+    UnavailableReason.NOT_CONFIGURED.name -> stringResource(R.string.unavailable_not_configured)
+    else -> stringResource(R.string.unavailable_no_endpoint)
 }
 
 /** A highlighted card for an app-level problem with an action. */

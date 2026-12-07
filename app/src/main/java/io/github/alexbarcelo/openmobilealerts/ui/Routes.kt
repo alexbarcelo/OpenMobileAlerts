@@ -20,6 +20,6 @@ data object OnboardingRoute
 @Serializable
 data class AlertDetailRoute(val profileId: String, val fingerprint: String)
 
-/** [profileId] null creates a new profile. */
+/** [profileId] null creates a new profile, pre-filled from [setupLink] if given. */
 @Serializable
-data class ProfileEditorRoute(val profileId: String? = null)
+data class ProfileEditorRoute(val profileId: String? = null, val setupLink: String? = null)

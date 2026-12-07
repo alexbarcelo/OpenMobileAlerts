@@ -16,7 +16,8 @@ internal data class OmaMessageWire(
 
 @Serializable
 internal data class HeartbeatWire(
-    @SerialName("interval") val interval: Long,
+    @SerialName("reason") val reason: String? = null,
+    @SerialName("req") val req: String? = null,
     @SerialName("wd") val watchdog: WatchdogWire? = null,
 )
 
@@ -25,6 +26,7 @@ internal data class WatchdogWire(
     @SerialName("st") val st: String,
     @SerialName("age") val age: Long? = null,
     @SerialName("interval") val interval: Long? = null,
+    @SerialName("timeout") val timeout: Long? = null,
     @SerialName("fps") val fps: List<String> = emptyList(),
 )
 

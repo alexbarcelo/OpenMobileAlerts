@@ -41,6 +41,7 @@ class AlertmanagerClient(private val http: OkHttpClient) {
         val annotations: Map<String, String> = emptyMap(),
         val startsAt: String,
         val endsAt: String? = null,
+        val generatorURL: String? = null,
     ) {
         fun toRemote() = RemoteAlert(
             fingerprint = fingerprint,
@@ -48,6 +49,7 @@ class AlertmanagerClient(private val http: OkHttpClient) {
             annotations = annotations,
             startsAt = Http.timestamp(startsAt),
             endsAt = endsAt?.let { runCatching { Http.timestamp(it) }.getOrNull() },
+            generatorUrl = generatorURL?.takeIf { it.isNotBlank() },
         )
     }
 

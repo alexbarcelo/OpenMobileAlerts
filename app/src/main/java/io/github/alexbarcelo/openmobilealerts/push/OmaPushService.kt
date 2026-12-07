@@ -60,7 +60,7 @@ class OmaPushService : PushService() {
             val profile = container.profiles.get(instance) ?: return@launch
             when (msg.type) {
                 OmaType.ALERT -> container.alerts.applyPush(profile.id, msg)
-                OmaType.HEARTBEAT -> container.heartbeatMonitor.onHeartbeat(profile.id, msg)
+                OmaType.HEARTBEAT -> container.checkMonitor.onHeartbeat(profile.id, msg)
                 OmaType.TEST -> {
                     container.profiles.updateState(profile.id) { it.copy(lastTestAt = System.currentTimeMillis()) }
                     container.notifier.showTestReceived(profile.id, profile.name)

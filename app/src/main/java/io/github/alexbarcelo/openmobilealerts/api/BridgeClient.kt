@@ -45,6 +45,21 @@ class BridgeClient(private val http: OkHttpClient) {
         http.fetch(request)
     }
 
+    /**
+     * Asks the bridge to push a `heartbeat` (`reason: request`, echoing [req]) to this device
+     * (`POST /api/v1/devices/{id}/heartbeat`). `404` means the bridge does not know the device: register first.
+     */
+    suspend fun requestHeartbeat(baseUrl: String, apiToken: String, deviceId: String, req: String) {
+        val request = Http.request(Http.join(baseUrl, "/api/v1/devices/$deviceId/heartbeat"))
+            .auth(HttpAuth.Bearer(apiToken))
+            .post(Http.json.encodeToString(HeartbeatRequest.serializer(), HeartbeatRequest(req)).toRequestBody(Http.JSON))
+            .build()
+        http.fetch(request)
+    }
+
+    @Serializable
+    internal data class HeartbeatRequest(val req: String)
+
     @Serializable
     internal data class VapidResponse(val publicKey: String)
 

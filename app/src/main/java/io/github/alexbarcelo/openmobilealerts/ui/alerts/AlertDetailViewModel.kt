@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.alexbarcelo.openmobilealerts.AppContainer
 import io.github.alexbarcelo.openmobilealerts.alerts.AlertEntity
+import io.github.alexbarcelo.openmobilealerts.alerts.AlertLinks
 import io.github.alexbarcelo.openmobilealerts.alerts.ProfileEntity
 import io.github.alexbarcelo.openmobilealerts.api.AlertmanagerClient
 import io.github.alexbarcelo.openmobilealerts.connection.Target
@@ -42,6 +43,13 @@ class AlertDetailViewModel(
 
     init {
         viewModelScope.launch { _profile.value = container.profiles.get(profileId) }
+    }
+
+    /** Alertmanager UI link for [alert], or null without an Alertmanager URL. */
+    fun alertmanagerLink(alert: AlertEntity): String? {
+        val profile = _profile.value ?: return null
+        val base = container.resolver.browserBaseUrl(profile, Target.ALERTMANAGER) ?: return null
+        return AlertLinks.alertmanager(base, alert.labels)
     }
 
     fun consumeResult() {

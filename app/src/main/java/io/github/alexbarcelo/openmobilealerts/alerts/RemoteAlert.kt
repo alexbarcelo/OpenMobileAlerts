@@ -9,6 +9,8 @@ data class RemoteAlert(
     val annotations: Map<String, String>,
     val startsAt: Instant,
     val endsAt: Instant?,
+    /** Prometheus `generatorURL` (link to the rule's expression), if reported. */
+    val generatorUrl: String? = null,
 ) {
     val name: String get() = labels[LABEL_ALERTNAME].orEmpty()
     val severity: String? get() = labels[LABEL_SEVERITY]?.takeIf { it.isNotEmpty() }

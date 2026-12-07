@@ -21,7 +21,15 @@ enum class Target(val healthPath: String) {
     BRIDGE("/healthz"),
 }
 
-class NotReachableException(message: String, cause: Throwable? = null) : IOException(message, cause)
+/**
+ * No configured URL worked. [unavailable] is set when the connection mode allowed no URL at all
+ * (nothing was tried), as opposed to every candidate failing.
+ */
+class NotReachableException(
+    message: String,
+    cause: Throwable? = null,
+    val unavailable: UnavailableReason? = null,
+) : IOException(message, cause)
 
 /**
  * Picks the base URL to use for a profile according to its connection mode and the current
@@ -58,17 +66,26 @@ class ConnectionResolver(
         return ConnectionPolicy.plan(profile.connectionMode, snapshot(), internal, external)
     }
 
+    /** Base URL to open in a browser for [target], or null if none is configured. */
+    fun browserBaseUrl(profile: ProfileEntity, target: Target): String? {
+        val (internal, external) = when (target) {
+            Target.ALERTMANAGER -> profile.alertmanagerInternalUrl to profile.alertmanagerExternalUrl
+            Target.BRIDGE -> profile.bridgeInternalUrl to profile.bridgeExternalUrl
+        }
+        return ConnectionPolicy.browserBaseUrl(profile.connectionMode, snapshot(), internal, external)
+    }
+
     /**
      * Runs [block] against the first usable base URL. Network failures fall through to the
      * next candidate; throws [NotReachableException] when none works.
      */
     suspend fun <T> withBaseUrl(profile: ProfileEntity, target: Target, block: suspend (String) -> T): T {
         val plan = plan(profile, target)
-        if (plan is ConnectionPlan.Unavailable) throw NotReachableException(plan.reason.name)
+        if (plan is ConnectionPlan.Unavailable) throw NotReachableException(plan.reason.name, unavailable = plan.reason)
         plan as ConnectionPlan.Candidates
         var last: IOException? = null
         for (url in plan.urls) {
-            if (plan.probe && !probe(url, target)) {
+            if (url in plan.probed && !probe(url, target)) {
                 last = NotReachableException("probe failed: $url")
                 continue
             }

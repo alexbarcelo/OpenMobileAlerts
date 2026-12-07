@@ -143,7 +143,12 @@ fun StatusScreen(onAddProfile: () -> Unit) {
                 }
             }
             items(profiles, key = { it.profile.id }) { item ->
-                ProfileStatusCard(item, busy, onSendTest = { vm.sendTest(item.profile) })
+                ProfileStatusCard(
+                    item,
+                    busy,
+                    onSendTest = { vm.sendTest(item.profile) },
+                    onCheckNow = { vm.checkNow(item.profile) },
+                )
             }
         }
     }

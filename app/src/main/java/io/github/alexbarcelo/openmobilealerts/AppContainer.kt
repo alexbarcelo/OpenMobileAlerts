@@ -10,8 +10,8 @@ import io.github.alexbarcelo.openmobilealerts.api.AlertmanagerClient
 import io.github.alexbarcelo.openmobilealerts.api.BridgeClient
 import io.github.alexbarcelo.openmobilealerts.api.Http
 import io.github.alexbarcelo.openmobilealerts.connection.ConnectionResolver
-import io.github.alexbarcelo.openmobilealerts.heartbeat.AndroidHeartbeatAlarms
-import io.github.alexbarcelo.openmobilealerts.heartbeat.HeartbeatMonitor
+import io.github.alexbarcelo.openmobilealerts.heartbeat.AndroidCheckAlarms
+import io.github.alexbarcelo.openmobilealerts.heartbeat.BridgeCheckMonitor
 import io.github.alexbarcelo.openmobilealerts.notify.AlertNotifier
 import io.github.alexbarcelo.openmobilealerts.push.RegistrationManager
 import io.github.alexbarcelo.openmobilealerts.settings.SettingsRepository
@@ -38,13 +38,13 @@ class AppContainer(context: Context) {
     val bridge = BridgeClient(http)
     val registration = RegistrationManager(context, profiles, bridge, resolver, settings)
     val syncScheduler = SyncScheduler(context)
-    val heartbeatMonitor = HeartbeatMonitor(profiles, notifier, syncScheduler, AndroidHeartbeatAlarms(context))
-    val syncEngine = SyncEngine(profiles, alerts, alertmanager, resolver, registration, settings)
+    val checkMonitor = BridgeCheckMonitor(profiles, notifier, registration, syncScheduler, AndroidCheckAlarms(context))
+    val syncEngine = SyncEngine(profiles, alerts, alertmanager, resolver, registration, checkMonitor, settings)
 
-    /** Saves a profile and refreshes its registration in the background. */
+    /** Saves a profile and refreshes its registration in the background; the bridge check runs at once. */
     suspend fun saveProfile(profile: ProfileEntity) {
         profiles.save(profile)
-        heartbeatMonitor.reschedule(profile.id)
+        checkMonitor.markDue(profile.id)
         syncScheduler.syncNow(profile.id)
     }
 
@@ -57,7 +57,7 @@ class AppContainer(context: Context) {
     }
 
     suspend fun deleteProfile(profile: ProfileEntity) {
-        heartbeatMonitor.cancelAlarm(profile.id)
+        checkMonitor.cancel(profile.id)
         notifier.clearProfile(profile.id)
         registration.unregister(profile)
         profiles.delete(profile)

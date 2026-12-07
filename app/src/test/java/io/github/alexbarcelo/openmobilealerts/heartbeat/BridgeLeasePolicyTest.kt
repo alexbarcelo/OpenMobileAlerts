@@ -34,4 +34,17 @@ class BridgeLeasePolicyTest {
         assertFalse(BridgeLeasePolicy.needsRenewal(null, null, Long.MAX_VALUE))
         assertNull(BridgeLeasePolicy.renewAt(registeredAt, registeredAt))
     }
+
+    @Test
+    fun `syncs register unless the current endpoint was registered moments ago`() {
+        val now = 1_000_000_000L
+        assertTrue(BridgeLeasePolicy.shouldRegisterOnSync(isRegistered = false, registeredAt = now, now = now))
+        assertTrue(BridgeLeasePolicy.shouldRegisterOnSync(isRegistered = true, registeredAt = null, now = now))
+        assertFalse(BridgeLeasePolicy.shouldRegisterOnSync(isRegistered = true, registeredAt = now - 60_000, now = now))
+        assertTrue(
+            BridgeLeasePolicy.shouldRegisterOnSync(true, now - BridgeLeasePolicy.SYNC_DEBOUNCE_MS, now),
+        )
+        // A clock that went backwards must not block renewals.
+        assertTrue(BridgeLeasePolicy.shouldRegisterOnSync(true, now + 60_000, now))
+    }
 }

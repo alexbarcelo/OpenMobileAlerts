@@ -6,16 +6,17 @@ import android.content.Intent
 import io.github.alexbarcelo.openmobilealerts.OmaApplication
 import io.github.alexbarcelo.openmobilealerts.util.goAsync
 
-class HeartbeatAlarmReceiver : BroadcastReceiver() {
+/** Fires when a requested heartbeat should have arrived. */
+class CheckDeadlineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action != ACTION_HEARTBEAT_DEADLINE) return
+        if (intent.action != ACTION_CHECK_DEADLINE) return
         val profileId = intent.getStringExtra(EXTRA_PROFILE_ID) ?: return
         val container = (context.applicationContext as OmaApplication).container
-        goAsync { container.heartbeatMonitor.onAlarm(profileId) }
+        goAsync { container.checkMonitor.onDeadline(profileId) }
     }
 
     companion object {
-        const val ACTION_HEARTBEAT_DEADLINE = "io.github.alexbarcelo.openmobilealerts.HEARTBEAT_DEADLINE"
+        const val ACTION_CHECK_DEADLINE = "io.github.alexbarcelo.openmobilealerts.CHECK_DEADLINE"
         const val EXTRA_PROFILE_ID = "profileId"
     }
 }

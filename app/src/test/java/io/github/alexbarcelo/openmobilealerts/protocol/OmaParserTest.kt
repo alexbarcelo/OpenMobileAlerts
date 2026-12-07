@@ -43,7 +43,7 @@ class OmaParserTest {
         assertEquals(Instant.parse("2026-11-27T10:00:00.123Z"), msg.sent)
         assertEquals(1, msg.partIndex)
         assertEquals(2, msg.partCount)
-        assertNull(msg.heartbeatIntervalSeconds)
+        assertNull(msg.heartbeat)
         val item = msg.items.single()
         assertEquals("4e1a8f0c2b7d9e35", item.fingerprint)
         assertEquals(AlertStatus.FIRING, item.status)
@@ -72,20 +72,62 @@ class OmaParserTest {
     }
 
     @Test
-    fun `parses heartbeat ping with watchdog`() {
+    fun `parses requested heartbeat with watchdog`() {
         val msg = success(
             """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00.000Z","part":[1,1],
-               "hb":{"interval":300,"wd":{"st":"firing","age":42,"interval":360,"fps":["aaaaaaaaaaaaaaaa"]}},
+               "hb":{"reason":"request","req":"3f6c0e2a",
+                     "wd":{"st":"firing","age":42,"interval":360,"timeout":3600,"fps":["aaaaaaaaaaaaaaaa"]}},
                "items":[]}""",
         )
         assertEquals(OmaType.HEARTBEAT, msg.type)
-        assertEquals(300L, msg.heartbeatIntervalSeconds)
         assertTrue(msg.items.isEmpty())
+        val hb = msg.heartbeat!!
+        assertEquals(HeartbeatReason.REQUEST, hb.reason)
+        assertEquals("3f6c0e2a", hb.request)
         val wd = msg.watchdog!!
         assertEquals(WatchdogStatus.FIRING, wd.status)
         assertEquals(42L, wd.ageSeconds)
         assertEquals(360L, wd.intervalSeconds)
+        assertEquals(3600L, wd.timeoutSeconds)
         assertEquals(listOf("aaaaaaaaaaaaaaaa"), wd.fingerprints)
+    }
+
+    @Test
+    fun `parses silent watchdog from a change heartbeat`() {
+        val msg = success(
+            """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],
+               "hb":{"reason":"change","wd":{"st":"silent","interval":900,"timeout":3600}},"items":[]}""",
+        )
+        assertEquals(HeartbeatReason.CHANGE, msg.heartbeat!!.reason)
+        assertNull(msg.heartbeat!!.request)
+        assertEquals(WatchdogStatus.SILENT, msg.watchdog!!.status)
+        assertNull(msg.watchdog!!.ageSeconds)
+    }
+
+    @Test
+    fun `heartbeat reasons, unknown ones count as change`() {
+        for ((wire, reason) in listOf(
+            "register" to HeartbeatReason.REGISTER,
+            "request" to HeartbeatReason.REQUEST,
+            "change" to HeartbeatReason.CHANGE,
+            "something-new" to HeartbeatReason.CHANGE,
+        )) {
+            val msg = success(
+                """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],
+                   "hb":{"reason":"$wire","wd":{"st":"firing","interval":900}},"items":[]}""",
+            )
+            assertEquals(reason, msg.heartbeat!!.reason)
+        }
+    }
+
+    @Test
+    fun `a 0_2 heartbeat with hb interval still parses`() {
+        val msg = success(
+            """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],
+               "hb":{"interval":900,"wd":{"st":"firing","age":1,"interval":900}},"items":[]}""",
+        )
+        assertEquals(HeartbeatReason.CHANGE, msg.heartbeat!!.reason)
+        assertEquals(WatchdogStatus.FIRING, msg.watchdog!!.status)
     }
 
     @Test
@@ -93,7 +135,7 @@ class OmaParserTest {
         for (st in listOf("unknown", "something-new")) {
             val msg = success(
                 """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],
-                   "hb":{"interval":300,"wd":{"st":"$st","interval":360}},"items":[]}""",
+                   "hb":{"reason":"change","wd":{"st":"$st","interval":360}},"items":[]}""",
             )
             val wd = msg.watchdog!!
             assertEquals(WatchdogStatus.UNKNOWN, wd.status)
@@ -104,17 +146,16 @@ class OmaParserTest {
     @Test
     fun `heartbeat without wd has no watchdog`() {
         val msg = success(
-            """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],"hb":{"interval":300},"items":[]}""",
+            """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],"hb":{"reason":"request"},"items":[]}""",
         )
         assertNull(msg.watchdog)
     }
 
     @Test
-    fun `heartbeat without interval is invalid`() {
-        val result = OmaParser.parse(
-            """{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],"items":[]}""",
-        )
-        assertTrue(result is ParseResult.Invalid)
+    fun `heartbeat without hb still parses, as a change without watchdog`() {
+        val msg = success("""{"v":1,"type":"heartbeat","sent":"2026-11-27T10:00:00Z","part":[1,1],"items":[]}""")
+        assertEquals(HeartbeatReason.CHANGE, msg.heartbeat!!.reason)
+        assertNull(msg.watchdog)
     }
 
     @Test
