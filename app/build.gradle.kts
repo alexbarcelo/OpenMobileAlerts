@@ -20,8 +20,8 @@ android {
         targetSdk = 37
         // Literals, read by F-Droid. versionCode = major * 10000 + minor * 100 + patch; the release
         // workflow checks both against the tag.
-        versionCode = 300
-        versionName = "0.3.0"
+        versionCode = 301
+        versionName = "0.3.1"
     }
 
     // Release signing comes from the environment (CI secrets), never from the repository. Without
