@@ -1,0 +1,1 @@
+Maintenance release. Adds the database schema export that was missing from 0.3.0, so the project builds cleanly again. No changes in behaviour; needs bridge 0.3.
