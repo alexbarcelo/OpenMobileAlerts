@@ -3,6 +3,7 @@ package io.github.alexbarcelo.openmobilealerts.alerts
 import android.content.Context
 import androidx.room.AutoMigration
 import androidx.room.Database
+import androidx.room.DeleteColumn
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
@@ -12,12 +13,14 @@ import androidx.sqlite.db.SupportSQLiteDatabase
 
 @Database(
     entities = [ProfileEntity::class, ProfileStateEntity::class, AlertEntity::class],
-    version = 3,
+    version = 4,
     exportSchema = true,
     autoMigrations = [
         AutoMigration(from = 1, to = 2, spec = OmaDatabase.Migration1To2::class),
         // v3: profile_state.bridgeLeaseExpiresAt (nullable, no spec needed).
         AutoMigration(from = 2, to = 3),
+        // v4 (0.3.0): bridge check replaces the heartbeat dead man's switch; alerts.generatorUrl.
+        AutoMigration(from = 3, to = 4, spec = OmaDatabase.Migration3To4::class),
     ],
 )
 @TypeConverters(Converters::class)
@@ -35,6 +38,17 @@ abstract class OmaDatabase : RoomDatabase() {
             )
         }
     }
+
+    /**
+     * v4: the grace factor and the periodic-heartbeat state are gone. New columns get their defaults,
+     * so every profile starts with a check due ([CheckState.NEVER], `nextCheckAt` null).
+     */
+    @DeleteColumn.Entries(
+        DeleteColumn(tableName = "profiles", columnName = "heartbeatGrace"),
+        DeleteColumn(tableName = "profile_state", columnName = "heartbeatState"),
+        DeleteColumn(tableName = "profile_state", columnName = "heartbeatIntervalSeconds"),
+    )
+    class Migration3To4 : AutoMigrationSpec
 
     companion object {
         fun create(context: Context): OmaDatabase =

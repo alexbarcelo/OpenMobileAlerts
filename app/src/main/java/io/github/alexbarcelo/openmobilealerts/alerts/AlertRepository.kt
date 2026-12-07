@@ -60,6 +60,7 @@ class AlertRepository(
             startsAt = item.startsAt.toEpochMilli(),
             endsAt = item.endsAt?.toEpochMilli(),
             groupKey = item.groupKey ?: existing?.groupKey,
+            generatorUrl = existing?.generatorUrl,
             lastSent = sent,
             updatedAt = existing?.takeIf { it.status == item.status }?.updatedAt ?: clock.millis(),
         )
@@ -108,6 +109,7 @@ class AlertRepository(
                     startsAt = r.startsAt.toEpochMilli(),
                     endsAt = r.endsAt?.toEpochMilli(),
                     groupKey = local?.groupKey,
+                    generatorUrl = r.generatorUrl ?: local?.generatorUrl,
                     lastSent = maxOf(stamp, local?.lastSent ?: 0L),
                     updatedAt = local?.takeIf { wasFiring }?.updatedAt ?: now,
                 )

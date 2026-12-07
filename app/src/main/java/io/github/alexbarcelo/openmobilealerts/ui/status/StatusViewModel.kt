@@ -70,6 +70,18 @@ class StatusViewModel(private val container: AppContainer) : ViewModel() {
         }
     }
 
+    /** Runs the bridge check now; its heartbeat arrives (or not) in the background. */
+    fun checkNow(profile: ProfileEntity) {
+        viewModelScope.launch {
+            _busy.value = true
+            try {
+                container.syncEngine.checkNow(profile.id)
+            } finally {
+                _busy.value = false
+            }
+        }
+    }
+
     fun consumeMessage() {
         _message.value = null
     }

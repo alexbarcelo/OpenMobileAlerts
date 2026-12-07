@@ -55,6 +55,16 @@ class SyncScheduler(private val context: Context) : SyncTrigger {
         workManager.enqueueUniqueWork("$WORK_BRIDGE:$profileId", ExistingWorkPolicy.REPLACE, request)
     }
 
+    /** Runs the bridge check of one profile if it is due, after [delaySeconds]. */
+    override fun checkBridge(profileId: String, delaySeconds: Long) {
+        val request = OneTimeWorkRequestBuilder<SyncWorker>()
+            .setConstraints(constraints)
+            .setInitialDelay(delaySeconds, TimeUnit.SECONDS)
+            .setInputData(workDataOf(SyncWorker.KEY_PROFILE_ID to profileId, SyncWorker.KEY_CHECK to true))
+            .build()
+        workManager.enqueueUniqueWork("$WORK_CHECK:$profileId", ExistingWorkPolicy.REPLACE, request)
+    }
+
     /** Triggers a sync whenever a new default network becomes available while the process is alive. */
     fun watchConnectivity() {
         val connectivity = context.getSystemService(ConnectivityManager::class.java)
@@ -74,5 +84,6 @@ class SyncScheduler(private val context: Context) : SyncTrigger {
         private const val WORK_PERIODIC = "sync-periodic"
         private const val WORK_ONCE = "sync-once"
         private const val WORK_BRIDGE = "bridge-register"
+        private const val WORK_CHECK = "bridge-check"
     }
 }

@@ -38,8 +38,9 @@ Single Gradle module `:app`, package `io.github.alexbarcelo.openmobilealerts`. V
 | `push` | `OmaPushService` (UnifiedPush `PushService`; instance name = profile id) and `RegistrationManager` (UnifiedPush register with the bridge VAPID key, bridge device registration). |
 | `alerts` | Room database (`profiles`, `profile_state`, `alerts`), `AlertRepository` (apply pushes, reconcile), `ProfileRepository`. |
 | `notify` | `AlertNotifier`: channels, posting/cancelling, group summaries, stable ids (`NotificationIds`). |
-| `heartbeat` | `HeartbeatMonitor` (dead man's switch on `AlarmManager.setAndAllowWhileIdle`, re-registration while contact is lost), `HeartbeatPolicy` and `BridgeLeasePolicy` (pure), alarm and boot receivers. |
-| `connection` | `ConnectionPolicy` (pure mode logic) and `ConnectionResolver` (network snapshot, probing, fallback). |
+| `heartbeat` | `BridgeCheckMonitor` (periodic bridge check: renew registration, request a heartbeat push, deadline on `AlarmManager.setAndAllowWhileIdle`; Watchdog state from heartbeats; pipeline notification), `CheckPolicy` and `BridgeLeasePolicy` (pure), deadline and boot receivers. |
+| `connection` | `ConnectionPolicy` (pure mode logic: the mode gates the internal URL only) and `ConnectionResolver` (network snapshot, probing, fallback, browser URL). |
+| `setup` | `SetupLink`: parser of the bridge's `openmobilealerts://setup?v=1&token=…[&external=…][&internal=…]` QR/deep link (pure). |
 | `api` | OkHttp clients for Alertmanager API v2 and the bridge device API. |
 | `sync` | `SyncEngine` (pull path), `SyncWorker` and `SyncScheduler` (WorkManager). |
 | `settings` | DataStore-backed app settings. |
@@ -64,17 +65,28 @@ unknown fields are ignored, and messages with an unknown `v` are dropped without
 - **Reconcile against a snapshot time.** `AlertRepository.reconcile` receives the time taken *before*
   the Alertmanager request. Rows it touches get that time as `lastSent`, and rows with a newer
   `lastSent` are left alone, so pushes and syncs cannot undo each other.
-- **Watchdog alerts are not alerts.** Heartbeats are the bridge's pings (no items); they drive
-  `HeartbeatMonitor` (lost contact) and carry the Watchdog state (`hb.wd`). The Watchdog
-  fingerprints in `hb.wd.fps` are recorded and excluded from reconciliation.
+- **Watchdog alerts are not alerts.** Heartbeats carry no items. The bridge sends them on request
+  (`hb.reason: request`), on (re)registration (`register`) and when its Watchdog evaluation changes
+  (`change`); there are no periodic heartbeats since 0.3. They carry the Watchdog state the bridge
+  evaluated (`hb.wd.st`: `firing`, `silent`, `resolved`, `unknown`), which the app uses as is (no
+  local grace factor). The Watchdog fingerprints in `hb.wd.fps` are recorded and excluded from
+  reconciliation.
+- **The bridge check is phone-initiated.** Every `bridgeCheckInterval` the app registers with the
+  bridge and requests a heartbeat push (`POST /api/v1/devices/{id}/heartbeat`). *Any* heartbeat
+  received while one is awaited completes the check (pending heartbeats coalesce at the bridge and
+  push server, so `req` is not matched). A missed heartbeat is retried once before `PUSH_FAILED`;
+  network failures must span 15 minutes before `BRIDGE_UNREACHABLE`; refusals (401/403/…) are
+  `BRIDGE_REJECTED` at once. A check the connection mode cannot run stays due, without alarming.
+  `CheckPolicy` holds these rules; keep them there.
 - **Stable identities.** Profile id (also the UnifiedPush instance) and bridge device id are UUIDs
   generated once and never changed. Notification ids are hashes of (profile, fingerprint); see
   `NotificationIds`.
 - **Bridge registrations are leases.** The bridge keeps them in memory only and forgets them when
   they expire or the bridge restarts (protocol §4.3.1). Registering is an idempotent upsert: never
-  skip it because `isBridgeRegistered` is true. The app renews on every sync, on app start and boot,
-  from `HeartbeatMonitor.onHeartbeat` once half the lease passed (`BridgeLeasePolicy`), and from
-  `HeartbeatMonitor.onAlarm` on every alarm while contact is `LOST`.
+  skip it because `isBridgeRegistered` is true. The app registers on endpoint change and at every
+  check unconditionally, on every sync unless the same endpoint was registered less than 10 minutes
+  ago (`BridgeLeasePolicy.shouldRegisterOnSync`), and from `BridgeCheckMonitor.onHeartbeat` once
+  half the lease passed.
 - **Pull path is optional.** Nothing in the push path may depend on reaching Alertmanager or the
   bridge. Network failures on the pull path are recorded in `profile_state` and retried on the next
   sync, never thrown at the user.
@@ -90,6 +102,9 @@ unknown fields are ignored, and messages with an unknown `v` are dropped without
 ## Conventions
 
 - Kotlin official code style, trailing commas, no wildcard imports.
+- Setup QR scanning uses `zxing-android-embedded` + `zxing:core` (Apache-2.0, no Google Play
+  Services); never ML Kit. Scans use `MIXED_SCAN` so QR codes printed inverted on dark terminals
+  decode too.
 - UI uses stock Material 3 components; settings-like screens use ComposePreference
   (`me.zhanghai.compose.preference`). Do not build custom widget frameworks.
 - All user-visible text in `res/values/strings.xml`.

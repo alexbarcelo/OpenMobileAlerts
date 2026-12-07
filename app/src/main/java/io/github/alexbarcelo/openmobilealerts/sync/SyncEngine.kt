@@ -7,6 +7,8 @@ import io.github.alexbarcelo.openmobilealerts.alerts.RemoteAlert
 import io.github.alexbarcelo.openmobilealerts.api.AlertmanagerClient
 import io.github.alexbarcelo.openmobilealerts.connection.ConnectionResolver
 import io.github.alexbarcelo.openmobilealerts.connection.Target
+import io.github.alexbarcelo.openmobilealerts.heartbeat.BridgeCallResult
+import io.github.alexbarcelo.openmobilealerts.heartbeat.BridgeCheckMonitor
 import io.github.alexbarcelo.openmobilealerts.push.RegistrationManager
 import io.github.alexbarcelo.openmobilealerts.settings.SettingsRepository
 import kotlinx.coroutines.sync.Mutex
@@ -27,6 +29,7 @@ class SyncEngine(
     private val alertmanager: AlertmanagerClient,
     private val resolver: ConnectionResolver,
     private val registration: RegistrationManager,
+    private val checks: BridgeCheckMonitor,
     private val settings: SettingsRepository,
 ) {
     private val mutex = Mutex()
@@ -42,10 +45,27 @@ class SyncEngine(
         profiles.get(profileId)?.let { syncLocked(it) }
     }
 
-    /** Registers the current push endpoint with the bridge. True when done or nothing to do. */
+    /**
+     * Registers the current push endpoint with the bridge. Returns false only for a failure worth
+     * retrying soon (bridge unreachable).
+     */
     suspend fun registerWithBridge(profileId: String): Boolean = mutex.withLock {
-        val profile = profiles.get(profileId) ?: return@withLock true
-        !profile.hasBridge || registration.registerWithBridge(profile)
+        val profile = profiles.get(profileId)?.takeIf { it.hasBridge } ?: return@withLock true
+        registration.registerWithBridge(profile) !is BridgeCallResult.Unreachable
+    }
+
+    /** Runs the bridge check of a profile if it is due (see [BridgeCheckMonitor]). */
+    suspend fun checkIfDue(profileId: String): Boolean = mutex.withLock {
+        val profile = profiles.get(profileId)?.takeIf { it.hasBridge } ?: return@withLock false
+        registration.ensurePushRegistration(profile)
+        checks.checkIfDue(profileId)
+    }
+
+    /** Runs the bridge check of a profile now ("Check now"). */
+    suspend fun checkNow(profileId: String) = mutex.withLock {
+        val profile = profiles.get(profileId)?.takeIf { it.hasBridge } ?: return@withLock
+        registration.ensurePushRegistration(profile)
+        checks.checkNow(profileId)
     }
 
     private suspend fun syncLocked(profile: ProfileEntity): SyncOutcome {
@@ -63,10 +83,11 @@ class SyncEngine(
 
         if (profile.hasBridge) {
             registration.ensurePushRegistration(profile)
-            val state = profiles.getState(profile.id)
-            // Unconditional on purpose, even when isBridgeRegistered: the bridge keeps registrations
-            // as in-memory leases and forgets them on restart (protocol §4.3.1). This renews the lease.
-            if (state.pushEndpoint != null) registration.registerWithBridge(profile)
+            // A due check registers by itself. Otherwise renew on every sync, even when
+            // isBridgeRegistered: the bridge keeps registrations as in-memory leases and forgets them
+            // on restart (protocol §4.3.1), so this bounds the gap after a bridge restart to the sync
+            // period. Debounced, so bursts of syncs send one request.
+            if (!checks.checkIfDue(profile.id)) registration.registerOnSync(profile)
         }
 
         profiles.updateState(profile.id) {

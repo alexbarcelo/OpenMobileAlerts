@@ -20,8 +20,8 @@ android {
         targetSdk = 37
         // Literals, read by F-Droid. versionCode = major * 10000 + minor * 100 + patch; the release
         // workflow checks both against the tag.
-        versionCode = 200
-        versionName = "0.2.0"
+        versionCode = 300
+        versionName = "0.3.0"
     }
 
     // Release signing comes from the environment (CI secrets), never from the repository. Without
@@ -106,6 +106,9 @@ dependencies {
 
     implementation(libs.unifiedpush.connector)
     implementation(libs.okhttp)
+    // Setup QR scanning (Apache-2.0, no Google Play Services). Core pinned newer than the scanner's.
+    implementation(libs.zxing.android.embedded)
+    implementation(libs.zxing.core)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.kotlinx.coroutines.android)
 

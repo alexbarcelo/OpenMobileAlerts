@@ -130,12 +130,14 @@ class AlertNotifier(
         post(summaryId, summary)
     }
 
-    /** Posts (or replaces) the profile's persistent pipeline alarm. */
-    override fun showHeartbeatLost(profileId: String, profileName: String, problem: PipelineProblem) {
+    /** Posts (or replaces) the profile's persistent pipeline problem notification. */
+    override fun showPipelineProblem(profileId: String, profileName: String, problem: PipelineProblem) {
         val (title, text) = when (problem) {
-            PipelineProblem.LOST_CONTACT -> R.string.heartbeat_lost_title to R.string.heartbeat_lost_text
-            PipelineProblem.ALERTMANAGER_SILENT -> R.string.watchdog_silent_title to R.string.watchdog_silent_text
+            PipelineProblem.PUSH_FAILED -> R.string.problem_push_failed_title to R.string.problem_push_failed_text
+            PipelineProblem.BRIDGE_REJECTED -> R.string.problem_bridge_rejected_title to R.string.problem_bridge_rejected_text
+            PipelineProblem.BRIDGE_UNREACHABLE -> R.string.problem_bridge_unreachable_title to R.string.problem_bridge_unreachable_text
             PipelineProblem.PROMETHEUS_DOWN -> R.string.watchdog_not_reporting_title to R.string.watchdog_not_reporting_text
+            PipelineProblem.ALERTMANAGER_DOWN -> R.string.watchdog_silent_title to R.string.watchdog_silent_text
         }.let { (t, x) -> context.getString(t, profileName) to context.getString(x) }
         val notification = NotificationCompat.Builder(context, CHANNEL_HEARTBEAT)
             .setSmallIcon(R.drawable.ic_stat_alert)
@@ -148,11 +150,11 @@ class AlertNotifier(
             .setAutoCancel(false)
             .setContentIntent(openIntent(null, null))
             .build()
-        post(NotificationIds.heartbeat(profileId), notification)
+        post(NotificationIds.pipeline(profileId), notification)
     }
 
-    override fun clearHeartbeatLost(profileId: String) {
-        manager.cancel(NotificationIds.heartbeat(profileId))
+    override fun clearPipelineProblem(profileId: String) {
+        manager.cancel(NotificationIds.pipeline(profileId))
     }
 
     fun showTestReceived(profileId: String, profileName: String) {
@@ -172,7 +174,7 @@ class AlertNotifier(
         manager.activeNotifications
             .filter { it.notification.group?.startsWith(prefix) == true }
             .forEach { manager.cancel(it.id) }
-        manager.cancel(NotificationIds.heartbeat(profileId))
+        manager.cancel(NotificationIds.pipeline(profileId))
         manager.cancel(NotificationIds.test(profileId))
     }
 
@@ -210,6 +212,7 @@ class AlertNotifier(
         const val CHANNEL_CRITICAL = "alerts_critical"
         const val CHANNEL_WARNING = "alerts_warning"
         const val CHANNEL_INFO = "alerts_info"
+        /** Pipeline problems. The id is kept from 0.2 so users' channel settings survive. */
         const val CHANNEL_HEARTBEAT = "heartbeat_lost"
         const val CHANNEL_STATUS = "status"
 
@@ -227,14 +230,20 @@ class AlertNotifier(
     }
 }
 
-/** What the persistent pipeline alarm reports. */
+/** What the persistent pipeline notification reports, worst first. */
 enum class PipelineProblem {
-    /** No heartbeat from the bridge in time: bridge, push server, distributor or phone connectivity. */
-    LOST_CONTACT,
+    /** The bridge answered a check, but the requested heartbeat push never arrived. */
+    PUSH_FAILED,
 
-    /** Heartbeats arrive, but the bridge has not received the Watchdog in time: Alertmanager side. */
-    ALERTMANAGER_SILENT,
+    /** The bridge refused the check (API token, or a proxy in the way). */
+    BRIDGE_REJECTED,
+
+    /** The bridge could not be reached for a while, although the connection mode allows it. */
+    BRIDGE_UNREACHABLE,
 
     /** The Watchdog resolved: Prometheus stopped evaluating rules. */
     PROMETHEUS_DOWN,
+
+    /** The bridge has not received the Watchdog in time: Alertmanager down or not delivering. */
+    ALERTMANAGER_DOWN,
 }

@@ -1,5 +1,12 @@
 package io.github.alexbarcelo.openmobilealerts.ui.alerts
 
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.text.format.DateUtils
+import android.widget.Toast
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -21,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
@@ -39,12 +47,15 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.alexbarcelo.openmobilealerts.R
+import io.github.alexbarcelo.openmobilealerts.alerts.AlertLinks
 import io.github.alexbarcelo.openmobilealerts.protocol.AlertStatus
 import io.github.alexbarcelo.openmobilealerts.ui.containerViewModel
 import io.github.alexbarcelo.openmobilealerts.ui.relativeTime
@@ -72,6 +83,7 @@ fun AlertDetailScreen(profileId: String, fingerprint: String, onBack: () -> Unit
     val result by vm.result.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     var showSilence by rememberSaveable { mutableStateOf(false) }
+    val context = LocalContext.current
 
     val createdText = stringResource(R.string.silence_created)
     val failedText = stringResource(R.string.silence_failed)
@@ -130,7 +142,12 @@ fun AlertDetailScreen(profileId: String, fingerprint: String, onBack: () -> Unit
                     }
                 ListItem(
                     supportingContent = { Text(formatTime(a.startsAt)) },
-                    trailingContent = { Text(relativeTime(a.startsAt)) },
+                    // Past a week the "relative" span is just a date again, repeating the line above.
+                    trailingContent = if (System.currentTimeMillis() - a.startsAt < DateUtils.WEEK_IN_MILLIS) {
+                        { Text(relativeTime(a.startsAt)) }
+                    } else {
+                        null
+                    },
                 ) { Text(stringResource(R.string.started_at)) }
                 if (a.status == AlertStatus.RESOLVED) {
                     ListItem(
@@ -157,7 +174,36 @@ fun AlertDetailScreen(profileId: String, fingerprint: String, onBack: () -> Unit
                 Text(stringResource(R.string.annotations), style = MaterialTheme.typography.titleSmall)
                 Card(modifier = Modifier.fillMaxWidth()) {
                     a.annotations.toSortedMap().forEach { (k, v) ->
-                        ListItem(supportingContent = { Text(v) }) { Text(k) }
+                        if (AlertLinks.isWebUrl(v)) {
+                            ListItem(
+                                modifier = Modifier.clickable { openInBrowser(context, v.trim()) },
+                                supportingContent = {
+                                    Text(
+                                        v,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        textDecoration = TextDecoration.Underline,
+                                    )
+                                },
+                            ) { Text(k) }
+                        } else {
+                            ListItem(supportingContent = { Text(v) }) { Text(k) }
+                        }
+                    }
+                }
+            }
+
+            val amLink = profile?.let { vm.alertmanagerLink(a) }
+            if (amLink != null || a.generatorUrl != null) {
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    amLink?.let { link ->
+                        OutlinedButton(onClick = { openInBrowser(context, link) }) {
+                            Text(stringResource(R.string.open_in_alertmanager))
+                        }
+                    }
+                    a.generatorUrl?.let { link ->
+                        OutlinedButton(onClick = { openInBrowser(context, link) }) {
+                            Text(stringResource(R.string.open_source))
+                        }
                     }
                 }
             }
@@ -234,6 +280,15 @@ private fun durationLabel(duration: Duration): String {
     } else {
         val hours = duration.toHours().toInt()
         pluralStringResource(R.plurals.duration_hours, hours, hours)
+    }
+}
+
+/** Opens [url] in the external browser; ignored if no app can open it. */
+private fun openInBrowser(context: Context, url: String) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addCategory(Intent.CATEGORY_BROWSABLE))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, R.string.no_browser, Toast.LENGTH_SHORT).show()
     }
 }
 

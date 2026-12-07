@@ -22,4 +22,14 @@ object BridgeLeasePolicy {
      */
     fun needsRenewal(registeredAt: Long?, expiresAt: Long?, now: Long): Boolean =
         renewAt(registeredAt, expiresAt)?.let { now > it } ?: false
+
+    /** Syncs skip registering when the current endpoint was registered less than this ago. */
+    const val SYNC_DEBOUNCE_MS = 10 * 60_000L
+
+    /**
+     * True if a sync should register (renew) now: the current endpoint is not registered, or its last
+     * registration is at least [SYNC_DEBOUNCE_MS] old. Endpoint changes and checks always register.
+     */
+    fun shouldRegisterOnSync(isRegistered: Boolean, registeredAt: Long?, now: Long): Boolean =
+        !isRegistered || registeredAt == null || now - registeredAt !in 0 until SYNC_DEBOUNCE_MS
 }

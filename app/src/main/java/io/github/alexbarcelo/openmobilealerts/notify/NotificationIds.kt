@@ -7,7 +7,8 @@ import java.security.MessageDigest
 object NotificationIds {
     fun alert(profileId: String, fingerprint: String): Int = hash("alert", profileId, fingerprint)
 
-    fun heartbeat(profileId: String): Int = hash("heartbeat", profileId)
+    /** The per-profile pipeline problem notification (same id as the 0.2 "lost contact" one). */
+    fun pipeline(profileId: String): Int = hash("heartbeat", profileId)
 
     fun test(profileId: String): Int = hash("test", profileId)
 

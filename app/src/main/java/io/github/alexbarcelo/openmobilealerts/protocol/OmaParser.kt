@@ -57,10 +57,6 @@ object OmaParser {
         if (wire.part.size != 2 || wire.part[0] < 1 || wire.part[0] > wire.part[1]) {
             return ParseResult.Invalid("bad part ${wire.part}")
         }
-        val interval = wire.heartbeat?.interval
-        if (type == OmaType.HEARTBEAT && (interval == null || interval <= 0)) {
-            return ParseResult.Invalid("heartbeat without positive hb.interval")
-        }
         val items = wire.items.map { item ->
             val status = AlertStatus.fromWire(item.st)
                 ?: return ParseResult.Invalid("bad st '${item.st}' for ${item.fp}")
@@ -85,19 +81,26 @@ object OmaParser {
                 sent = sent,
                 partIndex = wire.part[0],
                 partCount = wire.part[1],
-                heartbeatIntervalSeconds = if (type == OmaType.HEARTBEAT) interval else null,
-                watchdog = wire.heartbeat?.watchdog?.takeIf { type == OmaType.HEARTBEAT }?.let { wd ->
-                    OmaWatchdog(
-                        status = WatchdogStatus.fromWire(wd.st),
-                        ageSeconds = wd.age?.takeIf { it >= 0 },
-                        intervalSeconds = wd.interval?.takeIf { it > 0 },
-                        fingerprints = wd.fps.filter { it.isNotBlank() },
-                    )
-                },
+                heartbeat = if (type == OmaType.HEARTBEAT) heartbeat(wire.heartbeat) else null,
                 items = items,
             ),
         )
     }
+
+    /** `hb` of a heartbeat. Lenient: a missing `reason` counts as `change`, a missing `wd` as no state. */
+    private fun heartbeat(hb: HeartbeatWire?) = OmaHeartbeat(
+        reason = HeartbeatReason.fromWire(hb?.reason),
+        request = hb?.req?.takeIf { it.isNotEmpty() },
+        watchdog = hb?.watchdog?.let { wd ->
+            OmaWatchdog(
+                status = WatchdogStatus.fromWire(wd.st),
+                ageSeconds = wd.age?.takeIf { it >= 0 },
+                intervalSeconds = wd.interval?.takeIf { it > 0 },
+                timeoutSeconds = wd.timeout?.takeIf { it > 0 },
+                fingerprints = wd.fps.filter { it.isNotBlank() },
+            )
+        },
+    )
 
     private fun parseInstant(value: String): Instant? = try {
         Instant.parse(value)

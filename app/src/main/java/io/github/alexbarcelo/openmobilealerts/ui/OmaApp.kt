@@ -45,7 +45,12 @@ private enum class TopLevel(val route: Any, val routeClass: KClass<*>, @StringRe
 }
 
 @Composable
-fun OmaApp(pendingAlert: AlertDetailRoute?, onPendingAlertHandled: () -> Unit) {
+fun OmaApp(
+    pendingAlert: AlertDetailRoute?,
+    onPendingAlertHandled: () -> Unit,
+    pendingSetupLink: String?,
+    onPendingSetupLinkHandled: () -> Unit,
+) {
     val container = (LocalContext.current.applicationContext as OmaApplication).container
     val settings by container.settings.settings.collectAsState(initial = null)
     val current = settings ?: return
@@ -59,6 +64,12 @@ fun OmaApp(pendingAlert: AlertDetailRoute?, onPendingAlertHandled: () -> Unit) {
         if (pendingAlert != null) {
             navController.navigate(pendingAlert)
             onPendingAlertHandled()
+        }
+    }
+    LaunchedEffect(pendingSetupLink) {
+        if (pendingSetupLink != null) {
+            navController.navigate(ProfileEditorRoute(setupLink = pendingSetupLink))
+            onPendingSetupLinkHandled()
         }
     }
     LaunchedEffect(current.onboardingCompleted) {
@@ -113,7 +124,7 @@ fun OmaApp(pendingAlert: AlertDetailRoute?, onPendingAlertHandled: () -> Unit) {
             }
             composable<ProfileEditorRoute> { entry ->
                 val route = entry.toRoute<ProfileEditorRoute>()
-                ProfileEditorScreen(route.profileId, onDone = { navController.popBackStack() })
+                ProfileEditorScreen(route.profileId, route.setupLink, onDone = { navController.popBackStack() })
             }
             composable<OnboardingRoute> {
                 OnboardingScreen(
